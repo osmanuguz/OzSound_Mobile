@@ -19,7 +19,10 @@ class CloudSyncService extends ChangeNotifier {
   }
 
   final MusicProvider _music;
-  final GoogleSignIn _googleSignIn = GoogleSignIn();
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    serverClientId:
+        '1002684591585-itb2ji0bacq6ueikhpf6np5t5lf77rsl.apps.googleusercontent.com',
+  );
 
   User? _user;
   CloudSyncStatus _status = CloudSyncStatus.idle;

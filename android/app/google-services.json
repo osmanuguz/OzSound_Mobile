@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "1002684591585",
+    "project_id": "ozsound-b343b",
+    "storage_bucket": "ozsound-b343b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1002684591585:android:a96f221c7c96dd223776a0",
+        "android_client_info": {
+          "package_name": "com.osmanuguz.ozsound_mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1002684591585-itb2ji0bacq6ueikhpf6np5t5lf77rsl.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDvW2nxdxHwG9Vy7A57iwFnvyDum-hE2qk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1002684591585-itb2ji0bacq6ueikhpf6np5t5lf77rsl.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
