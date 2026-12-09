@@ -6,6 +6,7 @@ import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../widgets/waveform_bars.dart';
+import 'artist_profile_screen.dart';
 import 'now_playing_sheet.dart';
 import 'upload_track_sheet.dart';
 
@@ -650,7 +651,13 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           InkWell(
-                            onTap: () => music.setSelectedArtist(track.artist),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => ArtistProfileScreen(artist: track.artist),
+                                ),
+                              );
+                            },
                             child: Text(
                               '${track.artist} · ${track.genre}',
                               style: TextStyle(fontSize: 12, color: muted),
