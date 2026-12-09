@@ -254,6 +254,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               commentCtrl.text,
                               timestampSec: ts,
                             );
+                            context.read<CloudSyncService>().publishCommunityComment(
+                                  trackId: current.id,
+                                  author: authorCtrl.text,
+                                  text: commentCtrl.text,
+                                  timestampSec: ts,
+                                );
                             commentCtrl.clear();
                           },
                           style: FilledButton.styleFrom(

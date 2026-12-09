@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
+import '../services/cloud_sync_service.dart';
 
 class UploadTrackSheet extends StatefulWidget {
   const UploadTrackSheet({super.key});
@@ -65,6 +66,7 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
     );
 
     context.read<MusicProvider>().publishTrack(track);
+    context.read<CloudSyncService>().publishCommunityTrack(track);
     Navigator.of(context).pop();
   }
 

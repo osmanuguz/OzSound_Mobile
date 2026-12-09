@@ -33,6 +33,8 @@ class CloudSyncService extends ChangeNotifier {
 
   StreamSubscription<User?>? _authSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _docSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _commentsSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _tracksSub;
   Timer? _debounceTimer;
   Timer? _readyTimer;
 
@@ -45,6 +47,7 @@ class CloudSyncService extends ChangeNotifier {
     try {
       if (Firebase.apps.isEmpty) return;
       _firebaseAvailable = true;
+      _subscribeCommunityFeeds();
       _authSub = FirebaseAuth.instance.authStateChanges().listen((u) {
         _user = u;
         if (u == null) {
@@ -193,12 +196,119 @@ class CloudSyncService extends ChangeNotifier {
     }
   }
 
+  void _subscribeCommunityFeeds() {
+    _commentsSub = FirebaseFirestore.instance
+        .collection('community_comments')
+        .orderBy('createdAtMs', descending: true)
+        .snapshots()
+        .listen(
+      (snap) {
+        final grouped = <String, List<TrackComment>>{};
+        for (final doc in snap.docs) {
+          final d = doc.data();
+          final trackId = d['trackId']?.toString() ?? '';
+          if (trackId.isEmpty) continue;
+          grouped.putIfAbsent(trackId, () => []).add(
+                TrackComment(
+                  id: doc.id,
+                  author: d['author']?.toString() ?? 'Dinleyici',
+                  text: d['text']?.toString() ?? '',
+                  timestampSec: (d['timestampSec'] as num?)?.toInt() ?? 0,
+                  createdAt: d['createdAt']?.toString() ?? 'Bulut',
+                ),
+              );
+        }
+        _music.mergeCommunityComments(grouped);
+      },
+      onError: (Object err) => debugPrint('Topluluk yorumları uyarısı: $err'),
+    );
+
+    _tracksSub = FirebaseFirestore.instance
+        .collection('community_tracks')
+        .orderBy('createdAtMs', descending: true)
+        .snapshots()
+        .listen(
+      (snap) {
+        final list = snap.docs.map((doc) {
+          final d = doc.data();
+          final rawWave = (d['waveform'] as List?)?.map((e) => (e as num).toDouble()).toList();
+          return Track(
+            id: doc.id,
+            title: d['title']?.toString() ?? 'İsimsiz Parça',
+            artist: d['artist']?.toString() ?? 'Bağımsız Sanatçı',
+            genre: d['genre']?.toString() ?? 'Indie / Alternatif',
+            durationSec: (d['durationSec'] as num?)?.toInt() ?? 180,
+            plays: (d['plays'] as num?)?.toInt() ?? 1,
+            likes: (d['likes'] as num?)?.toInt() ?? 0,
+            assetPath: 'assets/audio/gece_surusu.mp3',
+            description: d['description']?.toString() ?? 'Topluluk yayını',
+            lyrics: d['lyrics']?.toString(),
+            waveform: (rawWave != null && rawWave.isNotEmpty) ? rawWave : generateWaveform(doc.id),
+            comments: const [],
+            createdAt: d['createdAt']?.toString() ?? '2026-12-10',
+            isUserUploaded: true,
+          );
+        }).toList();
+        _music.mergeCommunityTracks(list);
+      },
+      onError: (Object err) => debugPrint('Topluluk parçaları uyarısı: $err'),
+    );
+  }
+
+  Future<void> publishCommunityComment({
+    required String trackId,
+    required String author,
+    required String text,
+    required int timestampSec,
+  }) async {
+    if (!_firebaseAvailable || _user == null) return;
+    try {
+      final now = DateTime.now();
+      await FirebaseFirestore.instance.collection('community_comments').add({
+        'trackId': trackId,
+        'author': author.trim().isEmpty ? (_user!.displayName ?? 'Dinleyici') : author.trim(),
+        'text': text.trim(),
+        'timestampSec': timestampSec,
+        'uid': _user!.uid,
+        'createdAt': '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+        'createdAtMs': now.millisecondsSinceEpoch,
+      });
+    } catch (e) {
+      debugPrint('Topluluk yorumu gönderme hatası: $e');
+    }
+  }
+
+  Future<void> publishCommunityTrack(Track track) async {
+    if (!_firebaseAvailable || _user == null) return;
+    try {
+      await FirebaseFirestore.instance.collection('community_tracks').doc(track.id).set({
+        'title': track.title,
+        'artist': track.artist,
+        'genre': track.genre,
+        'durationSec': track.durationSec,
+        'plays': track.plays,
+        'likes': track.likes,
+        'audioUrl': './audio/gece_surusu.mp3',
+        'lyrics': track.lyrics ?? '',
+        'description': track.description,
+        'waveform': track.waveform,
+        'uid': _user!.uid,
+        'createdAt': track.createdAt,
+        'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+      });
+    } catch (e) {
+      debugPrint('Topluluk parçası yayınlama hatası: $e');
+    }
+  }
+
   @override
   void dispose() {
     _debounceTimer?.cancel();
     _readyTimer?.cancel();
     _authSub?.cancel();
     _docSub?.cancel();
+    _commentsSub?.cancel();
+    _tracksSub?.cancel();
     super.dispose();
   }
 }

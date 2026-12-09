@@ -318,6 +318,29 @@ class MusicProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void mergeCommunityComments(Map<String, List<TrackComment>> byTrack) {
+    if (byTrack.isEmpty) return;
+    _tracks = _tracks.map((t) {
+      final incoming = byTrack[t.id];
+      if (incoming == null || incoming.isEmpty) return t;
+      final seen = incoming.map((c) => '${c.author}|${c.text}|${c.timestampSec}').toSet();
+      final localOnly = t.comments
+          .where((c) => !seen.contains('${c.author}|${c.text}|${c.timestampSec}'))
+          .toList();
+      return t.copyWith(comments: [...incoming, ...localOnly]);
+    }).toList();
+    notifyListeners();
+  }
+
+  void mergeCommunityTracks(List<Track> communityTracks) {
+    if (communityTracks.isEmpty) return;
+    final existingIds = _tracks.map((t) => t.id).toSet();
+    final fresh = communityTracks.where((t) => !existingIds.contains(t.id)).toList();
+    if (fresh.isEmpty) return;
+    _tracks = [...fresh, ..._tracks];
+    notifyListeners();
+  }
+
   void toggleDarkMode() {
     _darkMode = !_darkMode;
     _saveLocalState(notifyCloud: false);
