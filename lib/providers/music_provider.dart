@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/music_models.dart';
@@ -441,11 +442,22 @@ class MusicProvider extends ChangeNotifier {
 
     if (!_enableAudio || _player == null) return;
     try {
+      final tag = MediaItem(
+        id: track.id,
+        album: 'OzSound · ${track.genre}',
+        title: track.title,
+        artist: track.artist,
+        duration: Duration(seconds: track.durationSec),
+      );
       Duration? loadedDur;
       if (track.filePath != null && track.filePath!.isNotEmpty) {
-        loadedDur = await _player!.setFilePath(track.filePath!);
+        loadedDur = await _player!.setAudioSource(
+          AudioSource.file(track.filePath!, tag: tag),
+        );
       } else if (track.assetPath != null && track.assetPath!.isNotEmpty) {
-        loadedDur = await _player!.setAsset(track.assetPath!);
+        loadedDur = await _player!.setAudioSource(
+          AudioSource.asset(track.assetPath!, tag: tag),
+        );
       }
       if (loadedDur != null && loadedDur.inSeconds > 0) {
         _duration = loadedDur;

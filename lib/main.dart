@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
@@ -9,6 +10,15 @@ import 'services/cloud_sync_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await JustAudioBackground.init(
+      androidNotificationChannelId: 'com.osmanuguz.ozsound_mobile.channel.audio',
+      androidNotificationChannelName: 'OzSound Medya Oynatıcı',
+      androidNotificationOngoing: true,
+    );
+  } catch (e) {
+    debugPrint('Arka plan medya servisi uyarısı: $e');
+  }
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
