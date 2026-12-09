@@ -1,0 +1,590 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/music_models.dart';
+
+final List<Track> kInitialTracks = [
+  Track(
+    id: 'hd-1',
+    title: 'Gece Sürüşü (HD Audio)',
+    artist: 'SoundHelix (Telifsiz)',
+    genre: 'Indie / Alternatif',
+    durationSec: 372,
+    plays: 3420,
+    likes: 618,
+    assetPath: 'assets/audio/gece_surusu.mp3',
+    description:
+        'Telif haksız (Royalty-Free) tam kaliteli MP3 ses testi — 3D Atmos ve Bas modlarıyla deneyin.',
+    waveform: generateWaveform('gece-surusu-hd'),
+    comments: const [
+      TrackComment(
+        id: 'c-hd1',
+        author: 'Osman',
+        text: 'Kulaklıkla 3D Atmos modunu açınca sahne genişliği hemen fark ediliyor.',
+        timestampSec: 42,
+        createdAt: 'Az önce',
+      ),
+    ],
+    createdAt: '2026-12-09',
+  ),
+  Track(
+    id: 'hd-2',
+    title: 'Şehir Ritmi (HD Audio)',
+    artist: 'SoundHelix (Telifsiz)',
+    genre: 'Lo-Fi / Beat',
+    durationSec: 425,
+    plays: 2910,
+    likes: 504,
+    assetPath: 'assets/audio/sehir_ritmi.mp3',
+    description:
+        'Telif haksız (Royalty-Free) ritmik enstrümantal parça — 0.85x Slowed moduyla harika gider.',
+    waveform: generateWaveform('sehir-ritmi-hd'),
+    comments: const [],
+    createdAt: '2026-12-09',
+  ),
+  Track(
+    id: 'hd-3',
+    title: 'Elektronik Ufuk (HD Audio)',
+    artist: 'SoundHelix (Telifsiz)',
+    genre: 'Türkçe Pop',
+    durationSec: 325,
+    plays: 2540,
+    likes: 432,
+    assetPath: 'assets/audio/elektronik_ufuk.mp3',
+    description:
+        'Telif haksız (Royalty-Free) yüksek dinamikli elektronik parça — Konser modu testi için ideal.',
+    waveform: generateWaveform('elektronik-ufuk-hd'),
+    comments: const [],
+    createdAt: '2026-12-09',
+  ),
+  Track(
+    id: 'tr-1',
+    title: 'Boğazda Gece Yarısı',
+    artist: 'Kuzey & Vera',
+    genre: 'Indie / Alternatif',
+    durationSec: 194,
+    plays: 1420,
+    likes: 286,
+    assetPath: 'assets/audio/gece_surusu.mp3',
+    description: 'İstanbul sahilinden ilham alan bağımsız synth-indie tekli.',
+    lyrics:
+        'Işıklar suya düşerken sessizce\nDalgalar fısıldar adını bu gece\nUzaklarda bir vapur düdüğü çalar\nŞehir uyur ama şarkımız yaşar...',
+    waveform: generateWaveform('bogazda-gece-yarisi'),
+    comments: const [
+      TrackComment(
+        id: 'c-1',
+        author: 'Selin',
+        text: 'Nakarat geçişi efsane olmuş, gece yürüyüşü listeme ekledim!',
+        timestampSec: 48,
+        createdAt: '2 saat önce',
+      ),
+    ],
+    createdAt: '2026-12-08',
+  ),
+  Track(
+    id: 'tr-2',
+    title: 'Kadıköy Lo-Fi Yağmuru',
+    artist: 'BeatByMert',
+    genre: 'Lo-Fi / Beat',
+    durationSec: 162,
+    plays: 2185,
+    likes: 412,
+    assetPath: 'assets/audio/sehir_ritmi.mp3',
+    description: 'Kod yazarken veya ders çalışırken dinlemek için sıcak analog beat.',
+    waveform: generateWaveform('kadikoy-lofi'),
+    comments: const [
+      TrackComment(
+        id: 'c-2',
+        author: 'Kerem',
+        text: 'Vize haftası kurtarıcısı, eline sağlık!',
+        timestampSec: 25,
+        createdAt: '5 saat önce',
+      ),
+    ],
+    createdAt: '2026-12-07',
+  ),
+  Track(
+    id: 'tr-3',
+    title: 'Bozkırın Rüzgarı',
+    artist: 'Anadolu Ekspres',
+    genre: 'Anadolu Rock',
+    durationSec: 228,
+    plays: 1890,
+    likes: 354,
+    assetPath: 'assets/audio/elektronik_ufuk.mp3',
+    description: 'Modern gitar tonlarıyla harmanlanmış psikedelik Anadolu rock.',
+    lyrics:
+        'Yollar uzun, dağlar dumanlı\nGönlümde bir türkü yanar sevdalı\nRüzgar eser bozkırın üzerinden\nSesimiz yankılanır gecelerden...',
+    waveform: generateWaveform('bozkirin-ruzgari'),
+    comments: const [],
+    createdAt: '2026-12-06',
+  ),
+];
+
+final List<Playlist> kInitialPlaylists = [
+  const Playlist(
+    id: 'pl-1',
+    name: 'Gece Kodlama & Odak',
+    trackIds: ['tr-1', 'tr-2'],
+    createdAt: '2026-12-08',
+  ),
+];
+
+class MusicProvider extends ChangeNotifier {
+  MusicProvider({bool enableAudio = true}) : _enableAudio = enableAudio {
+    if (_enableAudio) {
+      _player = AudioPlayer();
+      _bindPlayerStreams();
+    }
+    _loadLocalState();
+  }
+
+  static const _storageKey = 'ozsound_mobile_state_v1';
+
+  final bool _enableAudio;
+  AudioPlayer? _player;
+  StreamSubscription<Duration>? _posSub;
+  StreamSubscription<PlayerState>? _stateSub;
+  Timer? _sleepTimer;
+
+  List<Track> _tracks = List<Track>.from(kInitialTracks);
+  List<Playlist> _playlists = List<Playlist>.from(kInitialPlaylists);
+  List<String> _followedArtists = ['Kuzey & Vera'];
+  List<String> _recentlyPlayedIds = [];
+
+  String? _activeTrackId = kInitialTracks.first.id;
+  bool _isPlaying = false;
+  bool _shuffle = false;
+  bool _repeatOne = false;
+  bool _darkMode = true;
+  double _playbackRate = 1.0;
+  SpatialMode _spatialMode = SpatialMode.standard;
+  int? _sleepMinutesLeft;
+  Duration _position = Duration.zero;
+  Duration _duration = Duration(seconds: kInitialTracks.first.durationSec);
+
+  String _selectedGenre = 'Tümü';
+  String _searchQuery = '';
+  String _sortBy = 'recent'; // recent | plays | likes
+  String? _selectedArtist;
+
+  VoidCallback? onCloudRelevantStateChanged;
+
+  List<Track> get tracks => _tracks;
+  List<Playlist> get playlists => _playlists;
+  List<String> get followedArtists => _followedArtists;
+  List<String> get recentlyPlayedIds => _recentlyPlayedIds;
+  String? get activeTrackId => _activeTrackId;
+  bool get isPlaying => _isPlaying;
+  bool get shuffle => _shuffle;
+  bool get repeatOne => _repeatOne;
+  bool get darkMode => _darkMode;
+  double get playbackRate => _playbackRate;
+  SpatialMode get spatialMode => _spatialMode;
+  int? get sleepMinutesLeft => _sleepMinutesLeft;
+  Duration get position => _position;
+  Duration get duration => _duration;
+  String get selectedGenre => _selectedGenre;
+  String get searchQuery => _searchQuery;
+  String get sortBy => _sortBy;
+  String? get selectedArtist => _selectedArtist;
+
+  Track? get activeTrack {
+    if (_activeTrackId == null) return null;
+    for (final t in _tracks) {
+      if (t.id == _activeTrackId) return t;
+    }
+    return null;
+  }
+
+  List<String> get likedTrackIds =>
+      _tracks.where((t) => t.likedByMe).map((t) => t.id).toList();
+
+  List<Track> get likedTracks => _tracks.where((t) => t.likedByMe).toList();
+
+  List<Track> get recentlyPlayedTracks {
+    final map = {for (final t in _tracks) t.id: t};
+    return _recentlyPlayedIds.map((id) => map[id]).whereType<Track>().toList();
+  }
+
+  List<Track> get filteredTracks {
+    final q = _searchQuery.trim().toLowerCase();
+    final list = _tracks.where((t) {
+      if (_selectedArtist != null && t.artist != _selectedArtist) return false;
+      if (_selectedGenre != 'Tümü' && t.genre != _selectedGenre) return false;
+      if (q.isNotEmpty &&
+          !t.title.toLowerCase().contains(q) &&
+          !t.artist.toLowerCase().contains(q) &&
+          !t.genre.toLowerCase().contains(q)) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    if (_sortBy == 'plays') {
+      list.sort((a, b) => b.plays.compareTo(a.plays));
+    } else if (_sortBy == 'likes') {
+      list.sort((a, b) => b.likes.compareTo(a.likes));
+    }
+    return list;
+  }
+
+  void _bindPlayerStreams() {
+    final p = _player;
+    if (p == null) return;
+    _posSub = p.positionStream.listen((pos) {
+      _position = pos;
+      notifyListeners();
+    });
+    _stateSub = p.playerStateStream.listen((state) {
+      if (state.processingState == ProcessingState.completed) {
+        playNext();
+      }
+    });
+  }
+
+  Future<void> _loadLocalState() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_storageKey);
+      if (raw == null) return;
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      if (map['darkMode'] is bool) _darkMode = map['darkMode'] as bool;
+      if (map['followedArtists'] is List) {
+        _followedArtists =
+            (map['followedArtists'] as List).map((e) => e.toString()).toList();
+      }
+      if (map['recentlyPlayedIds'] is List) {
+        _recentlyPlayedIds =
+            (map['recentlyPlayedIds'] as List).map((e) => e.toString()).toList();
+      }
+      if (map['playlists'] is List) {
+        final loaded = (map['playlists'] as List)
+            .map((e) => Playlist.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+        if (loaded.isNotEmpty) _playlists = loaded;
+      }
+      if (map['likedTrackIds'] is List) {
+        final likedSet =
+            (map['likedTrackIds'] as List).map((e) => e.toString()).toSet();
+        _tracks = _tracks
+            .map((t) => t.copyWith(likedByMe: likedSet.contains(t.id)))
+            .toList();
+      }
+      notifyListeners();
+    } catch (_) {
+      // Ignore storage read errors in tests or fresh installs
+    }
+  }
+
+  Future<void> _saveLocalState({bool notifyCloud = true}) async {
+    if (notifyCloud) {
+      onCloudRelevantStateChanged?.call();
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final data = {
+        'darkMode': _darkMode,
+        'likedTrackIds': likedTrackIds,
+        'followedArtists': _followedArtists,
+        'recentlyPlayedIds': _recentlyPlayedIds,
+        'playlists': _playlists.map((p) => p.toJson()).toList(),
+      };
+      await prefs.setString(_storageKey, jsonEncode(data));
+    } catch (_) {}
+  }
+
+  void hydrateFromCloud({
+    required List<String> likedTrackIds,
+    required List<String> followedArtists,
+    required List<String> recentlyPlayedIds,
+    required List<Playlist> playlists,
+  }) {
+    final likedSet = likedTrackIds.toSet();
+    _followedArtists = List<String>.from(followedArtists);
+    _recentlyPlayedIds = List<String>.from(recentlyPlayedIds);
+    if (playlists.isNotEmpty) {
+      _playlists = List<Playlist>.from(playlists);
+    }
+    _tracks = _tracks
+        .map((t) => t.copyWith(likedByMe: likedSet.contains(t.id)))
+        .toList();
+    _saveLocalState(notifyCloud: false);
+    notifyListeners();
+  }
+
+  void toggleDarkMode() {
+    _darkMode = !_darkMode;
+    _saveLocalState(notifyCloud: false);
+    notifyListeners();
+  }
+
+  void setSelectedGenre(String genre) {
+    _selectedGenre = genre;
+    notifyListeners();
+  }
+
+  void setSearchQuery(String query) {
+    _searchQuery = query;
+    notifyListeners();
+  }
+
+  void setSortBy(String sort) {
+    _sortBy = sort;
+    notifyListeners();
+  }
+
+  void setSelectedArtist(String? artist) {
+    _selectedArtist = artist;
+    notifyListeners();
+  }
+
+  void toggleShuffle() {
+    _shuffle = !_shuffle;
+    notifyListeners();
+  }
+
+  void toggleRepeatOne() {
+    _repeatOne = !_repeatOne;
+    notifyListeners();
+  }
+
+  Future<void> setPlaybackRate(double rate) async {
+    _playbackRate = rate;
+    try {
+      await _player?.setSpeed(rate);
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  Future<void> setSpatialMode(SpatialMode mode) async {
+    _spatialMode = mode;
+    // Subtle acoustic profile tuning
+    try {
+      if (_player != null) {
+        switch (mode) {
+          case SpatialMode.standard:
+            await _player!.setVolume(0.85);
+            break;
+          case SpatialMode.atmosHrtf:
+            await _player!.setVolume(1.0);
+            break;
+          case SpatialMode.concertHall:
+            await _player!.setVolume(0.95);
+            break;
+          case SpatialMode.bassBoost:
+            await _player!.setVolume(1.0);
+            break;
+        }
+      }
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  void setSleepTimer(int? minutes) {
+    _sleepTimer?.cancel();
+    _sleepMinutesLeft = minutes;
+    if (minutes != null) {
+      _sleepTimer = Timer(Duration(minutes: minutes), () {
+        if (_isPlaying) togglePlayPause();
+        _sleepMinutesLeft = null;
+        notifyListeners();
+      });
+    }
+    notifyListeners();
+  }
+
+  Future<void> playTrack(String id) async {
+    final idx = _tracks.indexWhere((t) => t.id == id);
+    if (idx == -1) return;
+
+    final track = _tracks[idx];
+    _activeTrackId = id;
+    _isPlaying = true;
+    _position = Duration.zero;
+    _duration = Duration(seconds: track.durationSec);
+    _tracks[idx] = track.copyWith(plays: track.plays + 1);
+    _recentlyPlayedIds = [
+      id,
+      ..._recentlyPlayedIds.where((item) => item != id),
+    ].take(20).toList();
+    _saveLocalState();
+    notifyListeners();
+
+    if (!_enableAudio || _player == null) return;
+    try {
+      Duration? loadedDur;
+      if (track.filePath != null && track.filePath!.isNotEmpty) {
+        loadedDur = await _player!.setFilePath(track.filePath!);
+      } else if (track.assetPath != null && track.assetPath!.isNotEmpty) {
+        loadedDur = await _player!.setAsset(track.assetPath!);
+      }
+      if (loadedDur != null && loadedDur.inSeconds > 0) {
+        _duration = loadedDur;
+      }
+      await _player!.setSpeed(_playbackRate);
+      await _player!.play();
+      notifyListeners();
+    } catch (e) {
+      debugPrint('OzSound ses çalma hatası: $e');
+    }
+  }
+
+  Future<void> togglePlayPause() async {
+    if (_activeTrackId == null && _tracks.isNotEmpty) {
+      await playTrack(_tracks.first.id);
+      return;
+    }
+    _isPlaying = !_isPlaying;
+    notifyListeners();
+
+    if (!_enableAudio || _player == null) return;
+    try {
+      if (_isPlaying) {
+        if (_player!.audioSource == null && _activeTrackId != null) {
+          await playTrack(_activeTrackId!);
+        } else {
+          await _player!.play();
+        }
+      } else {
+        await _player!.pause();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> seek(Duration pos) async {
+    _position = pos;
+    notifyListeners();
+    try {
+      await _player?.seek(pos);
+    } catch (_) {}
+  }
+
+  Future<void> playNext() async {
+    if (_tracks.isEmpty) return;
+    if (_repeatOne && _activeTrackId != null) {
+      await playTrack(_activeTrackId!);
+      return;
+    }
+    if (_shuffle && _tracks.length > 1) {
+      final others = _tracks.where((t) => t.id != _activeTrackId).toList();
+      final pick = others[Random().nextInt(others.length)];
+      await playTrack(pick.id);
+      return;
+    }
+    final idx = _tracks.indexWhere((t) => t.id == _activeTrackId);
+    final next = _tracks[(idx + 1) % _tracks.length];
+    await playTrack(next.id);
+  }
+
+  Future<void> playPrev() async {
+    if (_tracks.isEmpty) return;
+    final idx = _tracks.indexWhere((t) => t.id == _activeTrackId);
+    final prev = _tracks[(idx - 1 + _tracks.length) % _tracks.length];
+    await playTrack(prev.id);
+  }
+
+  void toggleLike(String id) {
+    _tracks = _tracks.map((t) {
+      if (t.id != id) return t;
+      final nextLiked = !t.likedByMe;
+      return t.copyWith(
+        likedByMe: nextLiked,
+        likes: nextLiked ? t.likes + 1 : max(0, t.likes - 1),
+      );
+    }).toList();
+    _saveLocalState();
+    notifyListeners();
+  }
+
+  void toggleFollowArtist(String artist) {
+    if (_followedArtists.contains(artist)) {
+      _followedArtists = _followedArtists.where((a) => a != artist).toList();
+    } else {
+      _followedArtists = [..._followedArtists, artist];
+    }
+    _saveLocalState();
+    notifyListeners();
+  }
+
+  void addComment(String trackId, String author, String text, {int timestampSec = 0}) {
+    final cleanText = text.trim();
+    if (cleanText.isEmpty) return;
+    final cleanAuthor = author.trim().isEmpty ? 'Dinleyici' : author.trim();
+    _tracks = _tracks.map((t) {
+      if (t.id != trackId) return t;
+      return t.copyWith(
+        comments: [
+          TrackComment(
+            id: 'c-${DateTime.now().millisecondsSinceEpoch}',
+            author: cleanAuthor,
+            text: cleanText,
+            timestampSec: timestampSec,
+            createdAt: 'Az önce',
+          ),
+          ...t.comments,
+        ],
+      );
+    }).toList();
+    notifyListeners();
+  }
+
+  void publishTrack(Track track) {
+    _tracks = [track, ..._tracks];
+    playTrack(track.id);
+  }
+
+  void deleteTrack(String id) {
+    _tracks = _tracks.where((t) => t.id != id).toList();
+    if (_activeTrackId == id) {
+      _activeTrackId = _tracks.isNotEmpty ? _tracks.first.id : null;
+      _isPlaying = false;
+      _player?.stop();
+    }
+    notifyListeners();
+  }
+
+  void createPlaylist(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    _playlists = [
+      Playlist(
+        id: 'pl-${DateTime.now().millisecondsSinceEpoch}',
+        name: trimmed,
+        trackIds: const [],
+        createdAt: DateTime.now().toIso8601String().substring(0, 10),
+      ),
+      ..._playlists,
+    ];
+    _saveLocalState();
+    notifyListeners();
+  }
+
+  void toggleTrackInPlaylist(String playlistId, String trackId) {
+    _playlists = _playlists.map((pl) {
+      if (pl.id != playlistId) return pl;
+      final exists = pl.trackIds.contains(trackId);
+      return pl.copyWith(
+        trackIds: exists
+            ? pl.trackIds.where((id) => id != trackId).toList()
+            : [...pl.trackIds, trackId],
+      );
+    }).toList();
+    _saveLocalState();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _sleepTimer?.cancel();
+    _posSub?.cancel();
+    _stateSub?.cancel();
+    _player?.dispose();
+    super.dispose();
+  }
+}

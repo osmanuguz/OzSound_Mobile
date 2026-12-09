@@ -1,0 +1,218 @@
+enum SpatialMode {
+  standard('Stereo'),
+  atmosHrtf('3D Atmos'),
+  concertHall('Konser'),
+  bassBoost('Bas');
+
+  const SpatialMode(this.label);
+  final String label;
+}
+
+const List<String> kTrackGenres = [
+  'Tümü',
+  'Türkçe Pop',
+  'Indie / Alternatif',
+  'Rap / Hip-Hop',
+  'Anadolu Rock',
+  'Lo-Fi / Beat',
+  'Akustik',
+];
+
+List<double> generateWaveform(String seed, {int bars = 48}) {
+  var hash = 2166136261;
+  for (var i = 0; i < seed.length; i++) {
+    hash ^= seed.codeUnitAt(i);
+    hash = (hash * 16777619) & 0xffffffff;
+  }
+  final result = <double>[];
+  for (var i = 0; i < bars; i++) {
+    hash = (hash * 1664525 + 1013904223) & 0xffffffff;
+    final norm = (hash % 1000) / 1000.0;
+    final val = 0.22 + (norm * 0.78);
+    result.add(double.parse(val.toStringAsFixed(2)));
+  }
+  return result;
+}
+
+String formatTime(int seconds) {
+  final s = seconds < 0 ? 0 : seconds;
+  final m = s ~/ 60;
+  final r = s % 60;
+  return '$m:${r.toString().padLeft(2, '0')}';
+}
+
+class TrackComment {
+  const TrackComment({
+    required this.id,
+    required this.author,
+    required this.text,
+    this.timestampSec = 0,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String author;
+  final String text;
+  final int timestampSec;
+  final String createdAt;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'author': author,
+        'text': text,
+        'timestampSec': timestampSec,
+        'createdAt': createdAt,
+      };
+
+  factory TrackComment.fromJson(Map<String, dynamic> json) => TrackComment(
+        id: json['id']?.toString() ?? '',
+        author: json['author']?.toString() ?? 'Dinleyici',
+        text: json['text']?.toString() ?? '',
+        timestampSec: (json['timestampSec'] as num?)?.toInt() ?? 0,
+        createdAt: json['createdAt']?.toString() ?? 'Az önce',
+      );
+}
+
+class Track {
+  const Track({
+    required this.id,
+    required this.title,
+    required this.artist,
+    required this.genre,
+    required this.durationSec,
+    required this.plays,
+    required this.likes,
+    this.likedByMe = false,
+    this.assetPath,
+    this.filePath,
+    this.description = '',
+    this.lyrics,
+    required this.waveform,
+    required this.comments,
+    required this.createdAt,
+    this.isUserUploaded = false,
+  });
+
+  final String id;
+  final String title;
+  final String artist;
+  final String genre;
+  final int durationSec;
+  final int plays;
+  final int likes;
+  final bool likedByMe;
+  final String? assetPath;
+  final String? filePath;
+  final String description;
+  final String? lyrics;
+  final List<double> waveform;
+  final List<TrackComment> comments;
+  final String createdAt;
+  final bool isUserUploaded;
+
+  Track copyWith({
+    int? plays,
+    int? likes,
+    bool? likedByMe,
+    int? durationSec,
+    List<TrackComment>? comments,
+  }) {
+    return Track(
+      id: id,
+      title: title,
+      artist: artist,
+      genre: genre,
+      durationSec: durationSec ?? this.durationSec,
+      plays: plays ?? this.plays,
+      likes: likes ?? this.likes,
+      likedByMe: likedByMe ?? this.likedByMe,
+      assetPath: assetPath,
+      filePath: filePath,
+      description: description,
+      lyrics: lyrics,
+      waveform: waveform,
+      comments: comments ?? this.comments,
+      createdAt: createdAt,
+      isUserUploaded: isUserUploaded,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'artist': artist,
+        'genre': genre,
+        'durationSec': durationSec,
+        'plays': plays,
+        'likes': likes,
+        'likedByMe': likedByMe,
+        'assetPath': assetPath,
+        'filePath': filePath,
+        'description': description,
+        'lyrics': lyrics,
+        'waveform': waveform,
+        'comments': comments.map((c) => c.toJson()).toList(),
+        'createdAt': createdAt,
+        'isUserUploaded': isUserUploaded,
+      };
+
+  factory Track.fromJson(Map<String, dynamic> json) => Track(
+        id: json['id']?.toString() ?? '',
+        title: json['title']?.toString() ?? '',
+        artist: json['artist']?.toString() ?? '',
+        genre: json['genre']?.toString() ?? 'Indie / Alternatif',
+        durationSec: (json['durationSec'] as num?)?.toInt() ?? 180,
+        plays: (json['plays'] as num?)?.toInt() ?? 0,
+        likes: (json['likes'] as num?)?.toInt() ?? 0,
+        likedByMe: json['likedByMe'] == true,
+        assetPath: json['assetPath']?.toString(),
+        filePath: json['filePath']?.toString(),
+        description: json['description']?.toString() ?? '',
+        lyrics: json['lyrics']?.toString(),
+        waveform: (json['waveform'] as List?)
+                ?.map((e) => (e as num).toDouble())
+                .toList() ??
+            generateWaveform(json['id']?.toString() ?? 'track'),
+        comments: (json['comments'] as List?)
+                ?.map((e) => TrackComment.fromJson(Map<String, dynamic>.from(e as Map)))
+                .toList() ??
+            const [],
+        createdAt: json['createdAt']?.toString() ?? '2026-12-09',
+        isUserUploaded: json['isUserUploaded'] == true,
+      );
+}
+
+class Playlist {
+  const Playlist({
+    required this.id,
+    required this.name,
+    required this.trackIds,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String name;
+  final List<String> trackIds;
+  final String createdAt;
+
+  Playlist copyWith({List<String>? trackIds}) => Playlist(
+        id: id,
+        name: name,
+        trackIds: trackIds ?? this.trackIds,
+        createdAt: createdAt,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'trackIds': trackIds,
+        'createdAt': createdAt,
+      };
+
+  factory Playlist.fromJson(Map<String, dynamic> json) => Playlist(
+        id: json['id']?.toString() ?? '',
+        name: json['name']?.toString() ?? 'Liste',
+        trackIds: (json['trackIds'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+        createdAt: json['createdAt']?.toString() ?? '2026-12-09',
+      );
+}
