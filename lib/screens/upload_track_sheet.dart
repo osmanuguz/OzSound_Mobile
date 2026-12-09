@@ -1,0 +1,199 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/music_models.dart';
+import '../providers/music_provider.dart';
+
+class UploadTrackSheet extends StatefulWidget {
+  const UploadTrackSheet({super.key});
+
+  @override
+  State<UploadTrackSheet> createState() => _UploadTrackSheetState();
+}
+
+class _UploadTrackSheetState extends State<UploadTrackSheet> {
+  final _titleCtrl = TextEditingController();
+  final _artistCtrl = TextEditingController();
+  final _lyricsCtrl = TextEditingController();
+  String _genre = 'Indie / Alternatif';
+  String? _filePath;
+  String? _fileName;
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _artistCtrl.dispose();
+    _lyricsCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickAudio() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.audio);
+    if (result != null && result.files.single.path != null) {
+      setState(() {
+        _filePath = result.files.single.path;
+        _fileName = result.files.single.name;
+        if (_titleCtrl.text.trim().isEmpty) {
+          _titleCtrl.text = result.files.single.name.replaceAll(RegExp(r'\.[^.]+$'), '');
+        }
+      });
+    }
+  }
+
+  void _publish() {
+    final title = _titleCtrl.text.trim();
+    final artist = _artistCtrl.text.trim();
+    if (title.isEmpty || artist.isEmpty) return;
+
+    final track = Track(
+      id: 'user-${DateTime.now().millisecondsSinceEpoch}',
+      title: title,
+      artist: artist,
+      genre: _genre,
+      durationSec: 180,
+      plays: 1,
+      likes: 0,
+      filePath: _filePath,
+      assetPath: _filePath == null ? 'assets/audio/gece_surusu.mp3' : null,
+      description: 'Bağımsız sanatçı yayını',
+      lyrics: _lyricsCtrl.text.trim().isEmpty ? null : _lyricsCtrl.text.trim(),
+      waveform: generateWaveform('$title-$artist'),
+      comments: const [],
+      createdAt: DateTime.now().toIso8601String().substring(0, 10),
+      isUserUploaded: true,
+    );
+
+    context.read<MusicProvider>().publishTrack(track);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = context.watch<MusicProvider>().darkMode;
+    final bg = dark ? const Color(0xFF121212) : Colors.white;
+    final border = dark ? const Color(0xFF2A2A2A) : const Color(0xFFE0E0E0);
+    final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
+    final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+          border: Border(top: BorderSide(color: border)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Yeni Parça Yayınla',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(Icons.close, size: 20, color: muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _pickAudio,
+                icon: const Icon(Icons.audio_file_outlined, size: 18),
+                label: Text(
+                  _fileName ?? 'Cihazdan MP3 / WAV Seç',
+                  overflow: TextOverflow.ellipsis,
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: fg,
+                  side: BorderSide(color: border),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _titleCtrl,
+                style: TextStyle(color: fg, fontSize: 14),
+                decoration: InputDecoration(
+                  labelText: 'Parça Adı',
+                  labelStyle: TextStyle(color: muted, fontSize: 13),
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                  focusedBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Color(0xFFFF5500)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _artistCtrl,
+                style: TextStyle(color: fg, fontSize: 14),
+                decoration: InputDecoration(
+                  labelText: 'Sanatçı Adı',
+                  labelStyle: TextStyle(color: muted, fontSize: 13),
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                  focusedBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Color(0xFFFF5500)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: _genre,
+                dropdownColor: bg,
+                style: TextStyle(color: fg, fontSize: 14),
+                decoration: InputDecoration(
+                  labelText: 'Tür',
+                  labelStyle: TextStyle(color: muted, fontSize: 13),
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                  focusedBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Color(0xFFFF5500)),
+                  ),
+                ),
+                items: kTrackGenres
+                    .where((g) => g != 'Tümü')
+                    .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setState(() => _genre = v);
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _lyricsCtrl,
+                maxLines: 3,
+                style: TextStyle(color: fg, fontSize: 13),
+                decoration: InputDecoration(
+                  labelText: 'Şarkı Sözleri (İsteğe bağlı)',
+                  labelStyle: TextStyle(color: muted, fontSize: 13),
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                  focusedBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Color(0xFFFF5500)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _publish,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF5500),
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                ),
+                child: const Text(
+                  'Yayınla',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

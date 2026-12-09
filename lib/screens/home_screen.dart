@@ -1,0 +1,1161 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../models/music_models.dart';
+import '../providers/music_provider.dart';
+import '../services/cloud_sync_service.dart';
+import '../widgets/waveform_bars.dart';
+import 'now_playing_sheet.dart';
+import 'upload_track_sheet.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int _tabIndex = 0;
+  final _playlistCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _playlistCtrl.dispose();
+    super.dispose();
+  }
+
+  void _openNowPlaying() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => const NowPlayingSheet(),
+      ),
+    );
+  }
+
+  void _openUploadSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const UploadTrackSheet(),
+    );
+  }
+
+  void _openTrackDetails(Track track) {
+    final authorCtrl = TextEditingController();
+    final commentCtrl = TextEditingController();
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Consumer<MusicProvider>(
+          builder: (context, music, _) {
+            final current = music.tracks.firstWhere(
+              (t) => t.id == track.id,
+              orElse: () => track,
+            );
+            final dark = music.darkMode;
+            final bg = dark ? const Color(0xFF121212) : Colors.white;
+            final border = dark ? const Color(0xFF262626) : const Color(0xFFE5E5E5);
+            final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
+            final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
+
+            return Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+              child: Container(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.78,
+                ),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                  border: Border(top: BorderSide(color: border)),
+                ),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                current.title,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: fg,
+                                ),
+                              ),
+                              Text(
+                                '${current.artist} · ${current.genre}',
+                                style: TextStyle(fontSize: 12, color: muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: Icon(Icons.close, size: 20, color: muted),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    // Listeye ekle
+                    if (music.playlists.isNotEmpty) ...[
+                      Text(
+                        'ÇALMA LİSTESİNE EKLE',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: muted),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        children: music.playlists.map((pl) {
+                          final inList = pl.trackIds.contains(current.id);
+                          return FilterChip(
+                            label: Text(pl.name, style: const TextStyle(fontSize: 12)),
+                            selected: inList,
+                            selectedColor: const Color(0xFFFF5500).withValues(alpha: 0.2),
+                            checkmarkColor: const Color(0xFFFF5500),
+                            onSelected: (_) => music.toggleTrackInPlaylist(pl.id, current.id),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    Text(
+                      'ZAMAN DAMGALI YORUMLAR (${current.comments.length})',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: muted),
+                    ),
+                    const SizedBox(height: 8),
+                    Flexible(
+                      child: current.comments.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Text(
+                                'Henüz yorum yok. İlk yorumu sen bırak.',
+                                style: TextStyle(fontSize: 12, color: muted),
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: current.comments.length,
+                              separatorBuilder: (_, __) => Divider(color: border, height: 12),
+                              itemBuilder: (_, i) {
+                                final c = current.comments[i];
+                                return Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    InkWell(
+                                      onTap: () {
+                                        if (music.activeTrackId != current.id) {
+                                          music.playTrack(current.id);
+                                        }
+                                        music.seek(Duration(seconds: c.timestampSec));
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          border: Border.all(color: const Color(0xFFFF5500)),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          formatTime(c.timestampSec),
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFFFF5500),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '${c.author} · ${c.createdAt}',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: muted,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            c.text,
+                                            style: TextStyle(fontSize: 13, color: fg),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 90,
+                          child: TextField(
+                            controller: authorCtrl,
+                            style: TextStyle(fontSize: 12, color: fg),
+                            decoration: InputDecoration(
+                              hintText: 'Adın',
+                              hintStyle: TextStyle(color: muted, fontSize: 12),
+                              isDense: true,
+                              enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                              focusedBorder: const OutlineInputBorder(
+                                borderSide: BorderSide(color: Color(0xFFFF5500)),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: commentCtrl,
+                            style: TextStyle(fontSize: 12, color: fg),
+                            decoration: InputDecoration(
+                              hintText: 'Yorum yaz...',
+                              hintStyle: TextStyle(color: muted, fontSize: 12),
+                              isDense: true,
+                              enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                              focusedBorder: const OutlineInputBorder(
+                                borderSide: BorderSide(color: Color(0xFFFF5500)),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        FilledButton(
+                          onPressed: () {
+                            if (commentCtrl.text.trim().isEmpty) return;
+                            final ts = music.activeTrackId == current.id
+                                ? music.position.inSeconds
+                                : 0;
+                            music.addComment(
+                              current.id,
+                              authorCtrl.text,
+                              commentCtrl.text,
+                              timestampSec: ts,
+                            );
+                            commentCtrl.clear();
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFFF5500),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            minimumSize: Size.zero,
+                          ),
+                          child: const Text('Gönder', style: TextStyle(fontSize: 12)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final music = context.watch<MusicProvider>();
+    final cloud = context.watch<CloudSyncService>();
+    final dark = music.darkMode;
+
+    final bg = dark ? const Color(0xFF0C0C0C) : const Color(0xFFFAFAFA);
+    final surface = dark ? const Color(0xFF141414) : Colors.white;
+    final border = dark ? const Color(0xFF242424) : const Color(0xFFE5E5E5);
+    final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
+    final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
+
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: bg,
+        foregroundColor: fg,
+        elevation: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: border),
+        ),
+        title: Row(
+          children: [
+            Container(
+              width: 9,
+              height: 9,
+              decoration: const BoxDecoration(
+                color: Color(0xFFFF5500),
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'OzSound',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.3,
+                color: fg,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          // Google Girişi / Bulut Durumu
+          if (cloud.user != null)
+            Row(
+              children: [
+                Icon(
+                  Icons.cloud_done_outlined,
+                  size: 16,
+                  color: cloud.status == CloudSyncStatus.syncing
+                      ? const Color(0xFFFF5500)
+                      : cloud.status == CloudSyncStatus.error
+                          ? Colors.redAccent
+                          : const Color(0xFF10B981),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  cloud.user!.displayName?.split(' ').first ?? 'Hesap',
+                  style: TextStyle(fontSize: 12, color: muted),
+                ),
+                IconButton(
+                  tooltip: 'Çıkış Yap',
+                  onPressed: cloud.busy ? null : cloud.signOut,
+                  icon: Icon(Icons.logout_rounded, size: 18, color: muted),
+                ),
+              ],
+            )
+          else
+            TextButton.icon(
+              onPressed: cloud.busy
+                  ? null
+                  : () async {
+                      final err = await cloud.signInWithGoogle();
+                      if (err != null && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(err)),
+                        );
+                      }
+                    },
+              icon: Icon(Icons.login_rounded, size: 16, color: muted),
+              label: Text('Giriş', style: TextStyle(fontSize: 12, color: fg)),
+            ),
+          IconButton(
+            tooltip: 'Parça Yükle',
+            onPressed: _openUploadSheet,
+            icon: const Icon(Icons.upload_rounded, size: 20, color: Color(0xFFFF5500)),
+          ),
+          IconButton(
+            tooltip: 'Tema',
+            onPressed: music.toggleDarkMode,
+            icon: Icon(
+              dark ? Icons.wb_sunny_outlined : Icons.dark_mode_outlined,
+              size: 19,
+              color: muted,
+            ),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: IndexedStack(
+              index: _tabIndex,
+              children: [
+                _buildDiscoverTab(music, dark, surface, border, fg, muted),
+                _buildLibraryTab(music, dark, surface, border, fg, muted),
+                _buildQueueTab(music, dark, surface, border, fg, muted),
+                _buildPlaylistsTab(music, dark, surface, border, fg, muted),
+                _buildStudioTab(music, dark, surface, border, fg, muted),
+              ],
+            ),
+          ),
+          if (music.activeTrack != null)
+            _buildMiniPlayer(music, dark, surface, border, fg, muted),
+        ],
+      ),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: border))),
+        child: BottomNavigationBar(
+          currentIndex: _tabIndex,
+          onTap: (i) => setState(() => _tabIndex = i),
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: bg,
+          selectedItemColor: const Color(0xFFFF5500),
+          unselectedItemColor: muted,
+          selectedFontSize: 11,
+          unselectedFontSize: 11,
+          elevation: 0,
+          items: const [
+            BottomNavigationBarItem(icon: Icon(Icons.explore_outlined, size: 20), label: 'Keşfet'),
+            BottomNavigationBarItem(icon: Icon(Icons.favorite_border, size: 20), label: 'Kütüphane'),
+            BottomNavigationBarItem(icon: Icon(Icons.queue_music_rounded, size: 20), label: 'Kuyruk'),
+            BottomNavigationBarItem(icon: Icon(Icons.library_music_outlined, size: 20), label: 'Listeler'),
+            BottomNavigationBarItem(icon: Icon(Icons.bar_chart_rounded, size: 20), label: 'Stüdyo'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDiscoverTab(
+    MusicProvider music,
+    bool dark,
+    Color surface,
+    Color border,
+    Color fg,
+    Color muted,
+  ) {
+    final list = music.filteredTracks;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        // Arama + Sıralama
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                onChanged: music.setSearchQuery,
+                style: TextStyle(fontSize: 13, color: fg),
+                decoration: InputDecoration(
+                  hintText: 'Şarkı veya sanatçı ara...',
+                  hintStyle: TextStyle(fontSize: 13, color: muted),
+                  prefixIcon: Icon(Icons.search, size: 18, color: muted),
+                  isDense: true,
+                  filled: true,
+                  fillColor: surface,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    borderSide: BorderSide(color: border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                    borderSide: const BorderSide(color: Color(0xFFFF5500)),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: surface,
+                border: Border.all(color: border),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: music.sortBy,
+                  dropdownColor: surface,
+                  style: TextStyle(fontSize: 12, color: fg),
+                  items: const [
+                    DropdownMenuItem(value: 'recent', child: Text('Yeni')),
+                    DropdownMenuItem(value: 'plays', child: Text('Trendler')),
+                    DropdownMenuItem(value: 'likes', child: Text('Beğeni')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) music.setSortBy(v);
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        // Tür çipleri
+        SizedBox(
+          height: 32,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: kTrackGenres.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 6),
+            itemBuilder: (_, i) {
+              final g = kTrackGenres[i];
+              final active = music.selectedGenre == g;
+              return InkWell(
+                onTap: () => music.setSelectedGenre(g),
+                borderRadius: BorderRadius.circular(4),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: active ? (dark ? Colors.white : const Color(0xFF171717)) : surface,
+                    border: Border.all(color: active ? Colors.transparent : border),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    g,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: active ? (dark ? const Color(0xFF0C0C0C) : Colors.white) : muted,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (music.selectedArtist != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: surface,
+              border: Border.all(color: border),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    music.selectedArtist!,
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: fg),
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: () => music.toggleFollowArtist(music.selectedArtist!),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(
+                      color: music.followedArtists.contains(music.selectedArtist)
+                          ? const Color(0xFFFF5500)
+                          : border,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    minimumSize: Size.zero,
+                  ),
+                  child: Text(
+                    music.followedArtists.contains(music.selectedArtist)
+                        ? 'Takip Ediliyor'
+                        : 'Takip Et',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: music.followedArtists.contains(music.selectedArtist)
+                          ? const Color(0xFFFF5500)
+                          : fg,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => music.setSelectedArtist(null),
+                  icon: Icon(Icons.close, size: 18, color: muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        // Parça listesi
+        ...List.generate(list.length, (idx) {
+          final track = list[idx];
+          final isCurrent = music.activeTrackId == track.id;
+          final totalSec = isCurrent && music.duration.inSeconds > 0
+              ? music.duration.inSeconds
+              : track.durationSec;
+          final progress = isCurrent && totalSec > 0
+              ? (music.position.inSeconds / totalSec).clamp(0.0, 1.0)
+              : 0.0;
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: surface,
+              border: Border.all(
+                color: isCurrent ? const Color(0xFFFF5500).withValues(alpha: 0.6) : border,
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (music.sortBy != 'recent')
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Text(
+                          '#${idx + 1}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: idx < 3 ? const Color(0xFFFF5500) : muted,
+                          ),
+                        ),
+                      ),
+                    InkWell(
+                      onTap: () {
+                        if (isCurrent) {
+                          music.togglePlayPause();
+                        } else {
+                          music.playTrack(track.id);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFFF5500),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          isCurrent && music.isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: fg,
+                            ),
+                          ),
+                          InkWell(
+                            onTap: () => music.setSelectedArtist(track.artist),
+                            child: Text(
+                              '${track.artist} · ${track.genre}',
+                              style: TextStyle(fontSize: 12, color: muted),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      formatTime(track.durationSec),
+                      style: TextStyle(fontSize: 11, color: muted),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                WaveformBars(
+                  peaks: track.waveform,
+                  progress: progress,
+                  darkMode: dark,
+                  height: 28,
+                  onSeekFraction: (frac) async {
+                    if (!isCurrent) {
+                      await music.playTrack(track.id);
+                    }
+                    await music.seek(Duration(seconds: (frac * totalSec).round()));
+                  },
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    InkWell(
+                      onTap: () => music.toggleLike(track.id),
+                      child: Row(
+                        children: [
+                          Icon(
+                            track.likedByMe ? Icons.favorite : Icons.favorite_border,
+                            size: 16,
+                            color: track.likedByMe ? const Color(0xFFFF5500) : muted,
+                          ),
+                          const SizedBox(width: 4),
+                          Text('${track.likes}', style: TextStyle(fontSize: 12, color: muted)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    InkWell(
+                      onTap: () => _openTrackDetails(track),
+                      child: Row(
+                        children: [
+                          Icon(Icons.chat_bubble_outline, size: 15, color: muted),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${track.comments.length}',
+                            style: TextStyle(fontSize: 12, color: muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    InkWell(
+                      onTap: () {
+                        Clipboard.setData(
+                          ClipboardData(
+                            text: 'https://osmanuguz.github.io/OzSound/#track=${track.id}',
+                          ),
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Parça bağlantısı kopyalandı'),
+                            duration: Duration(seconds: 1),
+                          ),
+                        );
+                      },
+                      child: Icon(Icons.share_outlined, size: 15, color: muted),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${track.plays} dinlenme',
+                      style: TextStyle(fontSize: 11, color: muted),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildLibraryTab(
+    MusicProvider music,
+    bool dark,
+    Color surface,
+    Color border,
+    Color fg,
+    Color muted,
+  ) {
+    final liked = music.likedTracks;
+    final recent = music.recentlyPlayedTracks;
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Beğenilen Şarkılar (${liked.length})',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg),
+            ),
+            if (liked.isNotEmpty)
+              FilledButton.icon(
+                onPressed: () => music.playTrack(liked.first.id),
+                icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                label: const Text('Beğenilenleri Çal', style: TextStyle(fontSize: 12)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF5500),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  minimumSize: Size.zero,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (liked.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: surface,
+              border: Border.all(color: border),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'Henüz beğendiğin bir parça yok.',
+              style: TextStyle(fontSize: 13, color: muted),
+            ),
+          )
+        else
+          ...liked.map((t) => _simpleTrackTile(music, t, surface, border, fg, muted)),
+        const SizedBox(height: 22),
+        Text(
+          'Son Dinlenenler (${recent.length})',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg),
+        ),
+        const SizedBox(height: 10),
+        if (recent.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: surface,
+              border: Border.all(color: border),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'Henüz dinleme geçmişin oluşmadı.',
+              style: TextStyle(fontSize: 13, color: muted),
+            ),
+          )
+        else
+          ...recent.map((t) => _simpleTrackTile(music, t, surface, border, fg, muted)),
+      ],
+    );
+  }
+
+  Widget _buildQueueTab(
+    MusicProvider music,
+    bool dark,
+    Color surface,
+    Color border,
+    Color fg,
+    Color muted,
+  ) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          'Çalma Kuyruğu (${music.tracks.length})',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg),
+        ),
+        const SizedBox(height: 10),
+        ...music.tracks.map((t) => _simpleTrackTile(music, t, surface, border, fg, muted)),
+      ],
+    );
+  }
+
+  Widget _buildPlaylistsTab(
+    MusicProvider music,
+    bool dark,
+    Color surface,
+    Color border,
+    Color fg,
+    Color muted,
+  ) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _playlistCtrl,
+                style: TextStyle(fontSize: 13, color: fg),
+                decoration: InputDecoration(
+                  hintText: 'Yeni çalma listesi adı...',
+                  hintStyle: TextStyle(fontSize: 13, color: muted),
+                  isDense: true,
+                  filled: true,
+                  fillColor: surface,
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                  focusedBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Color(0xFFFF5500)),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: () {
+                if (_playlistCtrl.text.trim().isEmpty) return;
+                music.createPlaylist(_playlistCtrl.text);
+                _playlistCtrl.clear();
+              },
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF5500)),
+              child: const Text('Oluştur'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        ...music.playlists.map((pl) {
+          final plTracks =
+              music.tracks.where((t) => pl.trackIds.contains(t.id)).toList();
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Material(
+              color: surface,
+              shape: RoundedRectangleBorder(
+                side: BorderSide(color: border),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          pl.name,
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: fg),
+                        ),
+                        Text(
+                          '${plTracks.length} parça',
+                          style: TextStyle(fontSize: 12, color: muted),
+                        ),
+                      ],
+                    ),
+                    if (plTracks.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      ...plTracks.map(
+                        (t) => ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(t.title, style: TextStyle(fontSize: 13, color: fg)),
+                          subtitle: Text(t.artist, style: TextStyle(fontSize: 11, color: muted)),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.play_arrow_rounded, color: Color(0xFFFF5500)),
+                            onPressed: () => music.playTrack(t.id),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildStudioTab(
+    MusicProvider music,
+    bool dark,
+    Color surface,
+    Color border,
+    Color fg,
+    Color muted,
+  ) {
+    final totalPlays = music.tracks.fold<int>(0, (s, t) => s + t.plays);
+    final totalLikes = music.tracks.fold<int>(0, (s, t) => s + t.likes);
+    final userTracks = music.tracks.where((t) => t.isUserUploaded).toList();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            _statCard('Parça', '${music.tracks.length}', surface, border, fg, muted),
+            const SizedBox(width: 8),
+            _statCard('Dinlenme', '$totalPlays', surface, border, fg, muted),
+            const SizedBox(width: 8),
+            _statCard('Beğeni', '$totalLikes', surface, border, fg, muted),
+          ],
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _openUploadSheet,
+          icon: const Icon(Icons.upload_rounded, size: 18),
+          label: const Text('Yeni Parça Yükle'),
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFFF5500),
+            padding: const EdgeInsets.symmetric(vertical: 13),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          'Yüklediğin Parçalar (${userTracks.length})',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: fg),
+        ),
+        const SizedBox(height: 8),
+        if (userTracks.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: surface,
+              border: Border.all(color: border),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'Henüz cihazından parça yüklemedin.',
+              style: TextStyle(fontSize: 13, color: muted),
+            ),
+          )
+        else
+          ...userTracks.map(
+            (t) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: surface,
+                shape: RoundedRectangleBorder(
+                  side: BorderSide(color: border),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: ListTile(
+                  title: Text(t.title, style: TextStyle(fontSize: 13, color: fg)),
+                  subtitle: Text('${t.artist} · ${t.genre}', style: TextStyle(fontSize: 11, color: muted)),
+                  trailing: IconButton(
+                    icon: Icon(Icons.delete_outline, color: muted),
+                    onPressed: () => music.deleteTrack(t.id),
+                  ),
+                  onTap: () => music.playTrack(t.id),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _statCard(
+    String label,
+    String value,
+    Color surface,
+    Color border,
+    Color fg,
+    Color muted,
+  ) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: surface,
+          border: Border.all(color: border),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(fontSize: 11, color: muted)),
+            const SizedBox(height: 4),
+            Text(value, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: fg)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _simpleTrackTile(
+    MusicProvider music,
+    Track track,
+    Color surface,
+    Color border,
+    Color fg,
+    Color muted,
+  ) {
+    final isCurrent = music.activeTrackId == track.id;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: surface,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(
+            color: isCurrent ? const Color(0xFFFF5500) : border,
+          ),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: ListTile(
+          dense: true,
+          leading: Icon(
+            isCurrent && music.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
+            color: const Color(0xFFFF5500),
+            size: 32,
+          ),
+          title: Text(
+            track.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg),
+          ),
+          subtitle: Text(track.artist, style: TextStyle(fontSize: 11, color: muted)),
+          trailing: Text(formatTime(track.durationSec), style: TextStyle(fontSize: 11, color: muted)),
+          onTap: () => isCurrent ? music.togglePlayPause() : music.playTrack(track.id),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMiniPlayer(
+    MusicProvider music,
+    bool dark,
+    Color surface,
+    Color border,
+    Color fg,
+    Color muted,
+  ) {
+    final track = music.activeTrack!;
+    final totalSec = music.duration.inSeconds > 0
+        ? music.duration.inSeconds
+        : track.durationSec;
+    final progress = totalSec > 0
+        ? (music.position.inSeconds / totalSec).clamp(0.0, 1.0)
+        : 0.0;
+
+    return InkWell(
+      onTap: _openNowPlaying,
+      child: Container(
+        decoration: BoxDecoration(
+          color: surface,
+          border: Border(top: BorderSide(color: border)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LinearProgressIndicator(
+              value: progress,
+              minHeight: 2,
+              backgroundColor: border,
+              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFF5500)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          track.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: fg,
+                          ),
+                        ),
+                        Text(
+                          '${track.artist} · ${music.spatialMode.label} · ${music.playbackRate}x',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: music.playPrev,
+                    icon: Icon(Icons.skip_previous_rounded, size: 22, color: fg),
+                  ),
+                  IconButton(
+                    onPressed: music.togglePlayPause,
+                    icon: Icon(
+                      music.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
+                      size: 32,
+                      color: const Color(0xFFFF5500),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: music.playNext,
+                    icon: Icon(Icons.skip_next_rounded, size: 22, color: fg),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

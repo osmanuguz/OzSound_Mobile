@@ -1,0 +1,403 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/music_models.dart';
+import '../providers/music_provider.dart';
+import '../widgets/waveform_bars.dart';
+
+class NowPlayingSheet extends StatefulWidget {
+  const NowPlayingSheet({super.key});
+
+  @override
+  State<NowPlayingSheet> createState() => _NowPlayingSheetState();
+}
+
+class _NowPlayingSheetState extends State<NowPlayingSheet> {
+  bool _showLyrics = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final music = context.watch<MusicProvider>();
+    final track = music.activeTrack;
+    if (track == null) return const SizedBox.shrink();
+
+    final dark = music.darkMode;
+    final bg = dark ? const Color(0xFF0C0C0C) : const Color(0xFFFAFAFA);
+    final surface = dark ? const Color(0xFF141414) : Colors.white;
+    final border = dark ? const Color(0xFF262626) : const Color(0xFFE5E5E5);
+    final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
+    final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
+
+    final totalSec = music.duration.inSeconds > 0
+        ? music.duration.inSeconds
+        : track.durationSec;
+    final currentSec = music.position.inSeconds.clamp(0, totalSec);
+    final progress = totalSec > 0 ? currentSec / totalSec : 0.0;
+
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: bg,
+        foregroundColor: fg,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 28),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          'Şu An Çalıyor',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: muted),
+        ),
+        centerTitle: true,
+        actions: [
+          TextButton(
+            onPressed: () => setState(() => _showLyrics = !_showLyrics),
+            child: Text(
+              _showLyrics ? 'Kapak' : 'Sözler',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: _showLyrics ? const Color(0xFFFF5500) : fg,
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_showLyrics)
+                Container(
+                  height: 280,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    border: Border.all(color: border),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ŞARKI SÖZLERİ',
+                          style: TextStyle(
+                            fontSize: 11,
+                            letterSpacing: 1.1,
+                            fontWeight: FontWeight.w600,
+                            color: muted,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          (track.lyrics != null && track.lyrics!.trim().isNotEmpty)
+                              ? track.lyrics!
+                              : 'Bu parça enstrümantal veya henüz şarkı sözü eklenmemiş.',
+                          style: TextStyle(
+                            fontSize: 16,
+                            height: 1.7,
+                            color: fg,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                Center(
+                  child: Container(
+                    width: 240,
+                    height: 240,
+                    decoration: BoxDecoration(
+                      color: dark ? const Color(0xFF1C1C1C) : const Color(0xFF262626),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: border),
+                    ),
+                    alignment: Alignment.center,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          track.artist.length >= 2
+                              ? track.artist.substring(0, 2).toUpperCase()
+                              : track.artist.toUpperCase(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 44,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 2,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          track.genre,
+                          style: const TextStyle(
+                            color: Color(0xFFA3A3A3),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+              const SizedBox(height: 24),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          track.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: fg,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          track.artist,
+                          style: TextStyle(fontSize: 13, color: muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => music.toggleLike(track.id),
+                    icon: Icon(
+                      track.likedByMe ? Icons.favorite : Icons.favorite_border,
+                      color: track.likedByMe ? const Color(0xFFFF5500) : muted,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 16),
+
+              WaveformBars(
+                peaks: track.waveform,
+                progress: progress,
+                darkMode: dark,
+                height: 44,
+                onSeekFraction: (frac) {
+                  music.seek(Duration(seconds: (frac * totalSec).round()));
+                },
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(formatTime(currentSec), style: TextStyle(fontSize: 11, color: muted)),
+                  Text(formatTime(totalSec), style: TextStyle(fontSize: 11, color: muted)),
+                ],
+              ),
+
+              const SizedBox(height: 18),
+
+              // Oynatma Kontrolleri
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  IconButton(
+                    onPressed: music.toggleShuffle,
+                    icon: Icon(
+                      Icons.shuffle_rounded,
+                      size: 20,
+                      color: music.shuffle ? const Color(0xFFFF5500) : muted,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: music.playPrev,
+                    icon: Icon(Icons.skip_previous_rounded, size: 30, color: fg),
+                  ),
+                  InkWell(
+                    onTap: music.togglePlayPause,
+                    borderRadius: BorderRadius.circular(32),
+                    child: Container(
+                      width: 58,
+                      height: 58,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFF5500),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        music.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                        color: Colors.white,
+                        size: 32,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: music.playNext,
+                    icon: Icon(Icons.skip_next_rounded, size: 30, color: fg),
+                  ),
+                  IconButton(
+                    onPressed: music.toggleRepeatOne,
+                    icon: Icon(
+                      Icons.repeat_one_rounded,
+                      size: 20,
+                      color: music.repeatOne ? const Color(0xFFFF5500) : muted,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 22),
+
+              // 3D Atmos / Uzamsal Ses Modu
+              Text(
+                'SES PROFİLİ',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.8,
+                  color: muted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: SpatialMode.values.map((mode) {
+                  final active = music.spatialMode == mode;
+                  return ChoiceChip(
+                    label: Text(mode.label),
+                    selected: active,
+                    onSelected: (_) => music.setSpatialMode(mode),
+                    selectedColor: const Color(0xFFFF5500),
+                    backgroundColor: surface,
+                    side: BorderSide(color: active ? const Color(0xFFFF5500) : border),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: active ? Colors.white : fg,
+                    ),
+                  );
+                }).toList(),
+              ),
+
+              const SizedBox(height: 18),
+
+              // Çalma Hızı & Uyku Zamanlayıcısı
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ÇALMA HIZI',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.8,
+                            color: muted,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          children: [0.85, 1.0, 1.25].map((rate) {
+                            final active = (music.playbackRate - rate).abs() < 0.01;
+                            final label = rate == 0.85
+                                ? '0.85x'
+                                : rate == 1.0
+                                    ? '1x'
+                                    : '1.25x';
+                            return OutlinedButton(
+                              onPressed: () => music.setPlaybackRate(rate),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                side: BorderSide(
+                                  color: active ? const Color(0xFFFF5500) : border,
+                                ),
+                                backgroundColor: active ? const Color(0xFFFF5500) : surface,
+                              ),
+                              child: Text(
+                                label,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: active ? Colors.white : fg,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        'UYKU ZAMANLAYICISI',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.8,
+                          color: muted,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      PopupMenuButton<int?>(
+                        onSelected: (val) => music.setSleepTimer(val == 0 ? null : val),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 0, child: Text('Kapalı')),
+                          PopupMenuItem(value: 15, child: Text('15 dakika')),
+                          PopupMenuItem(value: 30, child: Text('30 dakika')),
+                          PopupMenuItem(value: 60, child: Text('60 dakika')),
+                        ],
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: surface,
+                            border: Border.all(
+                              color: music.sleepMinutesLeft != null
+                                  ? const Color(0xFFFF5500)
+                                  : border,
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.timer_outlined,
+                                size: 15,
+                                color: music.sleepMinutesLeft != null
+                                    ? const Color(0xFFFF5500)
+                                    : muted,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                music.sleepMinutesLeft != null
+                                    ? '${music.sleepMinutesLeft} dk'
+                                    : 'Kapalı',
+                                style: TextStyle(fontSize: 12, color: fg),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
