@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/music_models.dart';
@@ -157,6 +160,7 @@ class MusicProvider extends ChangeNotifier {
   List<Playlist> _playlists = List<Playlist>.from(kInitialPlaylists);
   List<String> _followedArtists = ['Kuzey & Vera'];
   List<String> _recentlyPlayedIds = [];
+  Map<String, String> _offlinePaths = {};
 
   String? _activeTrackId = kInitialTracks.first.id;
   bool _isPlaying = false;
@@ -180,6 +184,9 @@ class MusicProvider extends ChangeNotifier {
   List<Playlist> get playlists => _playlists;
   List<String> get followedArtists => _followedArtists;
   List<String> get recentlyPlayedIds => _recentlyPlayedIds;
+  Set<String> get offlineTrackIds => _offlinePaths.keys.toSet();
+  List<Track> get offlineTracks =>
+      _tracks.where((t) => _offlinePaths.containsKey(t.id)).toList();
   String? get activeTrackId => _activeTrackId;
   bool get isPlaying => _isPlaying;
   bool get shuffle => _shuffle;
@@ -264,6 +271,10 @@ class MusicProvider extends ChangeNotifier {
         _recentlyPlayedIds =
             (map['recentlyPlayedIds'] as List).map((e) => e.toString()).toList();
       }
+      if (map['offlinePaths'] is Map) {
+        _offlinePaths = (map['offlinePaths'] as Map)
+            .map((k, v) => MapEntry(k.toString(), v.toString()));
+      }
       if (map['playlists'] is List) {
         final loaded = (map['playlists'] as List)
             .map((e) => Playlist.fromJson(Map<String, dynamic>.from(e as Map)))
@@ -294,6 +305,7 @@ class MusicProvider extends ChangeNotifier {
         'likedTrackIds': likedTrackIds,
         'followedArtists': _followedArtists,
         'recentlyPlayedIds': _recentlyPlayedIds,
+        'offlinePaths': _offlinePaths,
         'playlists': _playlists.map((p) => p.toJson()).toList(),
       };
       await prefs.setString(_storageKey, jsonEncode(data));
@@ -450,7 +462,12 @@ class MusicProvider extends ChangeNotifier {
         duration: Duration(seconds: track.durationSec),
       );
       Duration? loadedDur;
-      if (track.filePath != null && track.filePath!.isNotEmpty) {
+      final cachedPath = _offlinePaths[track.id];
+      if (cachedPath != null && File(cachedPath).existsSync()) {
+        loadedDur = await _player!.setAudioSource(
+          AudioSource.file(cachedPath, tag: tag),
+        );
+      } else if (track.filePath != null && track.filePath!.isNotEmpty) {
         loadedDur = await _player!.setAudioSource(
           AudioSource.file(track.filePath!, tag: tag),
         );
@@ -535,6 +552,49 @@ class MusicProvider extends ChangeNotifier {
     }).toList();
     _saveLocalState();
     notifyListeners();
+  }
+
+  Future<bool> toggleOfflineDownload(String trackId) async {
+    if (_offlinePaths.containsKey(trackId)) {
+      final path = _offlinePaths.remove(trackId);
+      if (path != null) {
+        try {
+          final f = File(path);
+          if (f.existsSync()) await f.delete();
+        } catch (_) {}
+      }
+      _saveLocalState(notifyCloud: false);
+      notifyListeners();
+      return false;
+    }
+
+    final track = _tracks.firstWhere(
+      (t) => t.id == trackId,
+      orElse: () => _tracks.first,
+    );
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final cacheDir = Directory('${dir.path}${Platform.pathSeparator}offline_tracks');
+      if (!cacheDir.existsSync()) {
+        await cacheDir.create(recursive: true);
+      }
+      final target = File('${cacheDir.path}${Platform.pathSeparator}$trackId.mp3');
+      if (track.filePath != null && File(track.filePath!).existsSync()) {
+        await File(track.filePath!).copy(target.path);
+      } else if (track.assetPath != null) {
+        final data = await rootBundle.load(track.assetPath!);
+        await target.writeAsBytes(data.buffer.asUint8List(), flush: true);
+      } else {
+        return false;
+      }
+      _offlinePaths[trackId] = target.path;
+      _saveLocalState(notifyCloud: false);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint('Çevrimdışı indirme hatası: $e');
+      return false;
+    }
   }
 
   void toggleFollowArtist(String artist) {

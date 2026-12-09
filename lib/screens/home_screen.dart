@@ -733,6 +733,32 @@ class _HomeScreenState extends State<HomeScreen> {
                       },
                       child: Icon(Icons.share_outlined, size: 15, color: muted),
                     ),
+                    const SizedBox(width: 16),
+                    InkWell(
+                      onTap: () async {
+                        final saved = await music.toggleOfflineDownload(track.id);
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              saved
+                                  ? 'Çevrimdışı dinleme için indirildi'
+                                  : 'Çevrimdışı önbellekten kaldırıldı',
+                            ),
+                            duration: const Duration(seconds: 1),
+                          ),
+                        );
+                      },
+                      child: Icon(
+                        music.offlineTrackIds.contains(track.id)
+                            ? Icons.offline_pin_rounded
+                            : Icons.download_outlined,
+                        size: 16,
+                        color: music.offlineTrackIds.contains(track.id)
+                            ? const Color(0xFF10B981)
+                            : muted,
+                      ),
+                    ),
                     const Spacer(),
                     Text(
                       '${track.plays} dinlenme',
@@ -758,6 +784,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ) {
     final liked = music.likedTracks;
     final recent = music.recentlyPlayedTracks;
+    final offline = music.offlineTracks;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -819,6 +846,27 @@ class _HomeScreenState extends State<HomeScreen> {
           )
         else
           ...recent.map((t) => _simpleTrackTile(music, t, surface, border, fg, muted)),
+        const SizedBox(height: 22),
+        Text(
+          'İndirilenler / Çevrimdışı (${offline.length})',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg),
+        ),
+        const SizedBox(height: 10),
+        if (offline.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: surface,
+              border: Border.all(color: border),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'Çevrimdışı dinlemek için herhangi bir parçada İndir simgesine dokun.',
+              style: TextStyle(fontSize: 13, color: muted),
+            ),
+          )
+        else
+          ...offline.map((t) => _simpleTrackTile(music, t, surface, border, fg, muted)),
       ],
     );
   }
