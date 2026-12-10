@@ -161,6 +161,7 @@ class MusicProvider extends ChangeNotifier {
   List<String> _followedArtists = ['Kuzey & Vera'];
   List<String> _recentlyPlayedIds = [];
   Map<String, String> _offlinePaths = {};
+  Map<String, Map<String, String>> _artistProfiles = {};
 
   String? _activeTrackId = kInitialTracks.first.id;
   bool _isPlaying = false;
@@ -184,6 +185,7 @@ class MusicProvider extends ChangeNotifier {
   List<Playlist> get playlists => _playlists;
   List<String> get followedArtists => _followedArtists;
   List<String> get recentlyPlayedIds => _recentlyPlayedIds;
+  Map<String, Map<String, String>> get artistProfiles => _artistProfiles;
   Set<String> get offlineTrackIds => _offlinePaths.keys.toSet();
   List<Track> get offlineTracks =>
       _tracks.where((t) => _offlinePaths.containsKey(t.id)).toList();
@@ -275,6 +277,14 @@ class MusicProvider extends ChangeNotifier {
         _offlinePaths = (map['offlinePaths'] as Map)
             .map((k, v) => MapEntry(k.toString(), v.toString()));
       }
+      if (map['artistProfiles'] is Map) {
+        _artistProfiles = (map['artistProfiles'] as Map).map((k, v) {
+          final inner = v is Map
+              ? v.map((ik, iv) => MapEntry(ik.toString(), iv.toString()))
+              : <String, String>{};
+          return MapEntry(k.toString(), inner);
+        });
+      }
       if (map['playlists'] is List) {
         final loaded = (map['playlists'] as List)
             .map((e) => Playlist.fromJson(Map<String, dynamic>.from(e as Map)))
@@ -306,10 +316,29 @@ class MusicProvider extends ChangeNotifier {
         'followedArtists': _followedArtists,
         'recentlyPlayedIds': _recentlyPlayedIds,
         'offlinePaths': _offlinePaths,
+        'artistProfiles': _artistProfiles,
         'playlists': _playlists.map((p) => p.toJson()).toList(),
       };
       await prefs.setString(_storageKey, jsonEncode(data));
     } catch (_) {}
+  }
+
+  void updateArtistProfile(
+    String artist, {
+    String? bio,
+    String? avatarDataUrl,
+    bool removeAvatar = false,
+  }) {
+    final prev = Map<String, String>.from(_artistProfiles[artist] ?? {});
+    if (bio != null) prev['bio'] = bio.trim();
+    if (removeAvatar) {
+      prev.remove('avatarDataUrl');
+    } else if (avatarDataUrl != null) {
+      prev['avatarDataUrl'] = avatarDataUrl;
+    }
+    _artistProfiles = {..._artistProfiles, artist: prev};
+    _saveLocalState();
+    notifyListeners();
   }
 
   void hydrateFromCloud({
@@ -317,12 +346,16 @@ class MusicProvider extends ChangeNotifier {
     required List<String> followedArtists,
     required List<String> recentlyPlayedIds,
     required List<Playlist> playlists,
+    Map<String, Map<String, String>>? artistProfiles,
   }) {
     final likedSet = likedTrackIds.toSet();
     _followedArtists = List<String>.from(followedArtists);
     _recentlyPlayedIds = List<String>.from(recentlyPlayedIds);
     if (playlists.isNotEmpty) {
       _playlists = List<Playlist>.from(playlists);
+    }
+    if (artistProfiles != null && artistProfiles.isNotEmpty) {
+      _artistProfiles = {..._artistProfiles, ...artistProfiles};
     }
     _tracks = _tracks
         .map((t) => t.copyWith(likedByMe: likedSet.contains(t.id)))

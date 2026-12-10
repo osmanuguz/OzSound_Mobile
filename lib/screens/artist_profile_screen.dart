@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -25,10 +29,175 @@ const Map<String, ({String bio, int baseFollowers})> kArtistProfiles = {
   ),
 };
 
+ImageProvider? _decodeAvatar(String? dataUrl) {
+  if (dataUrl == null || dataUrl.isEmpty) return null;
+  try {
+    final idx = dataUrl.indexOf(',');
+    final b64 = idx >= 0 ? dataUrl.substring(idx + 1) : dataUrl;
+    return MemoryImage(base64Decode(b64));
+  } catch (_) {
+    return null;
+  }
+}
+
 class ArtistProfileScreen extends StatelessWidget {
   const ArtistProfileScreen({super.key, required this.artist});
 
   final String artist;
+
+  void _openEditSheet(BuildContext context, String currentBio, String? currentAvatar) {
+    final bioCtrl = TextEditingController(text: currentBio);
+    String? draftAvatar = currentAvatar;
+    bool removeAvatar = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final dark = context.watch<MusicProvider>().darkMode;
+            final bg = dark ? const Color(0xFF121212) : Colors.white;
+            final border = dark ? const Color(0xFF262626) : const Color(0xFFE5E5E5);
+            final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
+            final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
+            final previewImg = removeAvatar ? null : _decodeAvatar(draftAvatar);
+
+            return Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                  border: Border(top: BorderSide(color: border)),
+                ),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Sanatçı Profilini Düzenle',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: Icon(Icons.close, size: 20, color: muted),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 28,
+                          backgroundColor: const Color(0xFF262626),
+                          backgroundImage: previewImg,
+                          child: previewImg == null
+                              ? Text(
+                                  artist.length >= 2
+                                      ? artist.substring(0, 2).toUpperCase()
+                                      : artist.toUpperCase(),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 12),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await FilePicker.platform.pickFiles(
+                              type: FileType.image,
+                            );
+                            final path = picked?.files.single.path;
+                            if (path == null) return;
+                            final bytes = await File(path).readAsBytes();
+                            if (bytes.length > 450 * 1024) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Lütfen 450 KB altında bir fotoğraf seçin.'),
+                                  ),
+                                );
+                              }
+                              return;
+                            }
+                            setModalState(() {
+                              draftAvatar = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+                              removeAvatar = false;
+                            });
+                          },
+                          icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                          label: const Text('Fotoğraf Seç', style: TextStyle(fontSize: 12)),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: fg,
+                            side: BorderSide(color: border),
+                          ),
+                        ),
+                        if (previewImg != null) ...[
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: () {
+                              setModalState(() {
+                                removeAvatar = true;
+                                draftAvatar = null;
+                              });
+                            },
+                            child: const Text(
+                              'Kaldır',
+                              style: TextStyle(fontSize: 12, color: Colors.redAccent),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: bioCtrl,
+                      maxLines: 3,
+                      maxLength: 240,
+                      style: TextStyle(fontSize: 13, color: fg),
+                      decoration: InputDecoration(
+                        labelText: 'Sanatçı Biyografisi',
+                        labelStyle: TextStyle(color: muted, fontSize: 12),
+                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                        focusedBorder: const OutlineInputBorder(
+                          borderSide: BorderSide(color: Color(0xFFFF5500)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton(
+                      onPressed: () {
+                        context.read<MusicProvider>().updateArtistProfile(
+                              artist,
+                              bio: bioCtrl.text,
+                              avatarDataUrl: draftAvatar,
+                              removeAvatar: removeAvatar,
+                            );
+                        Navigator.of(context).pop();
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFFF5500),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text('Kaydet', style: TextStyle(color: Colors.white)),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,12 +214,19 @@ class ArtistProfileScreen extends StatelessWidget {
     final totalPlays = artistTracks.fold<int>(0, (s, t) => s + t.plays);
     final totalLikes = artistTracks.fold<int>(0, (s, t) => s + t.likes);
     final isFollowed = music.followedArtists.contains(artist);
-    final profile = kArtistProfiles[artist] ??
+    final defaultProfile = kArtistProfiles[artist] ??
         (
           bio: 'OzSound üzerinde bağımsız olarak müziklerini yayınlayan sanatçı.',
           baseFollowers: 120,
         );
-    final followers = profile.baseFollowers + (isFollowed ? 1 : 0);
+    final custom = music.artistProfiles[artist];
+    final activeBio =
+        (custom?['bio'] != null && custom!['bio']!.trim().isNotEmpty)
+            ? custom['bio']!
+            : defaultProfile.bio;
+    final avatarDataUrl = custom?['avatarDataUrl'];
+    final avatarImg = _decodeAvatar(avatarDataUrl);
+    final followers = defaultProfile.baseFollowers + (isFollowed ? 1 : 0);
 
     return Scaffold(
       backgroundColor: bg,
@@ -59,6 +235,13 @@ class ArtistProfileScreen extends StatelessWidget {
         foregroundColor: fg,
         elevation: 0,
         title: Text(artist, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        actions: [
+          IconButton(
+            tooltip: 'Profili Düzenle',
+            onPressed: () => _openEditSheet(context, activeBio, avatarDataUrl),
+            icon: Icon(Icons.edit_outlined, size: 19, color: muted),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(height: 1, color: border),
@@ -82,16 +265,19 @@ class ArtistProfileScreen extends StatelessWidget {
                     CircleAvatar(
                       radius: 26,
                       backgroundColor: const Color(0xFF262626),
-                      child: Text(
-                        artist.length >= 2
-                            ? artist.substring(0, 2).toUpperCase()
-                            : artist.toUpperCase(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
-                        ),
-                      ),
+                      backgroundImage: avatarImg,
+                      child: avatarImg == null
+                          ? Text(
+                              artist.length >= 2
+                                  ? artist.substring(0, 2).toUpperCase()
+                                  : artist.toUpperCase(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 16,
+                              ),
+                            )
+                          : null,
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -114,7 +300,7 @@ class ArtistProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  profile.bio,
+                  activeBio,
                   style: TextStyle(fontSize: 13, height: 1.5, color: muted),
                 ),
                 const SizedBox(height: 14),
@@ -128,7 +314,9 @@ class ArtistProfileScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     if (artistTracks.isNotEmpty)
                       FilledButton.icon(
@@ -139,7 +327,6 @@ class ArtistProfileScreen extends StatelessWidget {
                           backgroundColor: const Color(0xFFFF5500),
                         ),
                       ),
-                    const SizedBox(width: 10),
                     OutlinedButton(
                       onPressed: () => music.toggleFollowArtist(artist),
                       style: OutlinedButton.styleFrom(
@@ -154,6 +341,12 @@ class ArtistProfileScreen extends StatelessWidget {
                           color: isFollowed ? const Color(0xFFFF5500) : fg,
                         ),
                       ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _openEditSheet(context, activeBio, avatarDataUrl),
+                      icon: Icon(Icons.edit_outlined, size: 15, color: muted),
+                      label: Text('Düzenle', style: TextStyle(fontSize: 12, color: fg)),
+                      style: OutlinedButton.styleFrom(side: BorderSide(color: border)),
                     ),
                   ],
                 ),
@@ -192,12 +385,18 @@ class ArtistProfileScreen extends StatelessWidget {
                       color: Color(0xFFFF5500),
                     ),
                   ),
-                  title: Text(t.title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
+                  title: Text(
+                    t.title,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg),
+                  ),
                   subtitle: Text(
                     '${t.plays} dinlenme · ${t.likes} beğeni',
                     style: TextStyle(fontSize: 11, color: muted),
                   ),
-                  trailing: Text(formatTime(t.durationSec), style: TextStyle(fontSize: 11, color: muted)),
+                  trailing: Text(
+                    formatTime(t.durationSec),
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
                   onTap: () => isCurrent ? music.togglePlayPause() : music.playTrack(t.id),
                 ),
               ),

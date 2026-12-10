@@ -93,12 +93,23 @@ class CloudSyncService extends ChangeNotifier {
                 ?.map((e) => Playlist.fromJson(Map<String, dynamic>.from(e as Map)))
                 .toList() ??
             const <Playlist>[];
+        final rawProfiles = data['artistProfiles'];
+        final artistProfiles = <String, Map<String, String>>{};
+        if (rawProfiles is Map) {
+          rawProfiles.forEach((k, v) {
+            if (v is Map) {
+              artistProfiles[k.toString()] =
+                  v.map((ik, iv) => MapEntry(ik.toString(), iv.toString()));
+            }
+          });
+        }
 
         final payload = {
           'likedTrackIds': liked,
           'followedArtists': followed,
           'recentlyPlayedIds': recent,
           'playlists': playlists.map((p) => p.toJson()).toList(),
+          'artistProfiles': artistProfiles,
         };
         _lastSyncedJson = jsonEncode(payload);
         _cloudReady = true;
@@ -107,6 +118,7 @@ class CloudSyncService extends ChangeNotifier {
           followedArtists: followed,
           recentlyPlayedIds: recent,
           playlists: playlists,
+          artistProfiles: artistProfiles,
         );
         _status = CloudSyncStatus.synced;
         notifyListeners();
@@ -130,6 +142,7 @@ class CloudSyncService extends ChangeNotifier {
       'followedArtists': _music.followedArtists,
       'recentlyPlayedIds': _music.recentlyPlayedIds,
       'playlists': _music.playlists.map((p) => p.toJson()).toList(),
+      'artistProfiles': _music.artistProfiles,
     };
     final serialized = jsonEncode(payload);
     if (serialized == _lastSyncedJson) return;
