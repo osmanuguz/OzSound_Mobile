@@ -79,12 +79,13 @@ class StoryShareSheet extends StatefulWidget {
 }
 
 class _StoryShareSheetState extends State<StoryShareSheet> {
+  static const _instagramChannel = MethodChannel('com.osmanuguz.ozsound/instagram');
+
   final GlobalKey _cardKey = GlobalKey();
   _StoryTheme _theme = _StoryTheme.dark;
   late final List<String> _lyricLines;
   late List<int> _selectedIndices;
   bool _busy = false;
-  bool _linkCopied = false;
 
   String get _trackUrl =>
       'https://osmanuguz.github.io/OzSound/?track=${Uri.encodeComponent(widget.track.id)}';
@@ -117,19 +118,10 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     });
   }
 
-  Future<void> _copyTrackLink() async {
-    await Clipboard.setData(ClipboardData(text: _trackUrl));
-    if (!mounted) return;
-    setState(() => _linkCopied = true);
-    Future<void>.delayed(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _linkCopied = false);
-    });
-  }
-
   Future<void> _shareStory() async {
     setState(() => _busy = true);
     try {
-      await _copyTrackLink();
+      await Clipboard.setData(ClipboardData(text: _trackUrl));
       await WidgetsBinding.instance.endOfFrame;
       final boundary =
           _cardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
@@ -149,11 +141,31 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
       );
       await file.writeAsBytes(bytes, flush: true);
 
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'image/png', name: 'ozsound_story.png')],
-        subject: '${widget.track.title} — ${widget.track.artist}',
-        text: '${widget.track.title} — ${widget.track.artist}\n$_trackUrl',
-      );
+      final bgHex =
+          '#${_theme.bg.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+
+      bool openedInstagram = false;
+      try {
+        openedInstagram = await _instagramChannel.invokeMethod<bool>(
+              'shareToInstagramStory',
+              {
+                'imagePath': file.path,
+                'contentUrl': _trackUrl,
+                'bgColor': bgHex,
+              },
+            ) ??
+            false;
+      } catch (_) {
+        openedInstagram = false;
+      }
+
+      if (!openedInstagram) {
+        await Share.shareXFiles(
+          [XFile(file.path, mimeType: 'image/png', name: 'ozsound_story.png')],
+          subject: '${widget.track.title} — ${widget.track.artist}',
+          text: '${widget.track.title} — ${widget.track.artist}\n$_trackUrl',
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -430,55 +442,6 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
 
             const SizedBox(height: 18),
 
-            // Doğrudan Şarkı Linki (Story Bağlantı Etiketi için)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                border: Border.all(color: border),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'STORY BAĞLANTI ETİKETİ (ŞARKIYA YÖNLENDİRİR)',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: muted),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _trackUrl,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: fg),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: _copyTrackLink,
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: border),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      minimumSize: Size.zero,
-                    ),
-                    child: Text(
-                      _linkCopied ? 'Kopyalandı' : 'Kopyala',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: _linkCopied ? const Color(0xFF10B981) : fg,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 14),
-
             // Tema seçimi
             Text(
               'KART TEMASI',
@@ -545,7 +508,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
               onPressed: _busy ? null : _shareStory,
               icon: const Icon(Icons.share_rounded, size: 18),
               label: Text(
-                _busy ? 'Hazırlanıyor...' : 'Instagram Story’de Paylaş (Link Kopyalanır)',
+                _busy ? 'Hazırlanıyor...' : 'Instagram Story’de Paylaş',
                 style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
               ),
               style: FilledButton.styleFrom(
