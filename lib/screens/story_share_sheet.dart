@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -11,17 +12,61 @@ import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 
 enum _StoryTheme {
-  dark('Koyu', Color(0xFF0C0C0C), Color(0xFF181818), Color(0xFFF5F5F5), Color(0xFF9A9A9A), Color(0xFFFF5500)),
-  light('Açık', Color(0xFFF5F5F5), Color(0xFF171717), Color(0xFF141414), Color(0xFF666666), Color(0xFFFF5500)),
-  orange('Turuncu', Color(0xFFFF5500), Color(0xFF141414), Color(0xFFFFFFFF), Color(0xFFFFE3D4), Color(0xFFFFFFFF));
+  dark(
+    'Koyu',
+    Color(0xFF0C0C0C),
+    Color(0xFF1C1C1C),
+    Color(0xFF262626),
+    Color(0xFFF5F5F5),
+    Color(0xFF9A9A9A),
+    Color(0xFFFF5500),
+    Color(0xFFFF5500),
+    Color(0xFFFFFFFF),
+  ),
+  light(
+    'Açık',
+    Color(0xFFF5F5F5),
+    Color(0xFF1A1A1A),
+    Color(0xFFE5E5E5),
+    Color(0xFF141414),
+    Color(0xFF666666),
+    Color(0xFFFF5500),
+    Color(0xFF141414),
+    Color(0xFFFFFFFF),
+  ),
+  orange(
+    'Turuncu',
+    Color(0xFFFF5500),
+    Color(0xFF141414),
+    Color(0xFFFF7733),
+    Color(0xFFFFFFFF),
+    Color(0xFFFFE3D4),
+    Color(0xFFFFFFFF),
+    Color(0xFF141414),
+    Color(0xFFFFFFFF),
+  );
 
-  const _StoryTheme(this.label, this.bg, this.cardBg, this.fg, this.muted, this.accent);
+  const _StoryTheme(
+    this.label,
+    this.bg,
+    this.coverBg,
+    this.border,
+    this.fg,
+    this.muted,
+    this.accent,
+    this.pillBg,
+    this.pillFg,
+  );
+
   final String label;
   final Color bg;
-  final Color cardBg;
+  final Color coverBg;
+  final Color border;
   final Color fg;
   final Color muted;
   final Color accent;
+  final Color pillBg;
+  final Color pillFg;
 }
 
 class StoryShareSheet extends StatefulWidget {
@@ -39,6 +84,10 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   late final List<String> _lyricLines;
   late List<int> _selectedIndices;
   bool _busy = false;
+  bool _linkCopied = false;
+
+  String get _trackUrl =>
+      'https://osmanuguz.github.io/OzSound/?track=${Uri.encodeComponent(widget.track.id)}';
 
   @override
   void initState() {
@@ -48,8 +97,9 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toList();
+    // Varsayılan: şarkı sözlerinin başından ilk 3 satır
     _selectedIndices = List<int>.generate(
-      _lyricLines.length > 4 ? 4 : _lyricLines.length,
+      _lyricLines.length > 3 ? 3 : _lyricLines.length,
       (i) => i,
     );
   }
@@ -67,13 +117,23 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     });
   }
 
+  Future<void> _copyTrackLink() async {
+    await Clipboard.setData(ClipboardData(text: _trackUrl));
+    if (!mounted) return;
+    setState(() => _linkCopied = true);
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _linkCopied = false);
+    });
+  }
+
   Future<void> _shareStory() async {
     setState(() => _busy = true);
     try {
+      await _copyTrackLink();
       final boundary =
           _cardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) return;
-      final image = await boundary.toImage(pixelRatio: 3.0);
+      final image = await boundary.toImage(pixelRatio: 3.5);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) return;
       final bytes = byteData.buffer.asUint8List();
@@ -84,9 +144,20 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
       );
       await file.writeAsBytes(bytes, flush: true);
 
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Şarkı linki panoya kopyalandı — Instagram Story’de Bağlantı (Link) çıkartmasına yapıştırabilirsin.',
+            ),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'image/png')],
-        text: '${widget.track.title} — ${widget.track.artist} | OzSound',
+        text: '${widget.track.title} — ${widget.track.artist}\n$_trackUrl',
       );
     } catch (e) {
       if (mounted) {
@@ -114,7 +185,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
         : [
             widget.track.description.isNotEmpty
                 ? widget.track.description
-                : '${widget.track.artist} — ${widget.track.title}',
+                : 'OzSound üzerinde dinle',
           ];
 
     return Scaffold(
@@ -136,152 +207,251 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // 9:16 Story Önizleme Kartı
+            // 9:16 Story Kartı: Ortada Büyük Kapak → Şarkı Adı → Sanatçı → Şarkı Sözleri
             Center(
               child: RepaintBoundary(
                 key: _cardKey,
-                child: AspectRatio(
-                  aspectRatio: 9 / 16,
-                  child: Container(
-                    width: 240,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: _theme.bg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: _theme.accent,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'OzSound',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: _theme.fg,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    color: _theme.cardBg,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    widget.track.artist.length >= 2
-                                        ? widget.track.artist.substring(0, 2).toUpperCase()
-                                        : widget.track.artist.toUpperCase(),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
+                child: SizedBox(
+                  width: 264,
+                  child: AspectRatio(
+                    aspectRatio: 9 / 16,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                      decoration: BoxDecoration(
+                        color: _theme.bg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: _theme.border),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          // Üst Marka
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: _theme.accent,
+                                  shape: BoxShape.circle,
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        widget.track.title,
-                                        maxLines: 1,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'OzSound',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: _theme.fg,
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          // Ortada Büyük Kapak + Şarkı Adı + Sanatçı + Sözlerin Başı
+                          Column(
+                            children: [
+                              Container(
+                                width: 146,
+                                height: 146,
+                                decoration: BoxDecoration(
+                                  color: _theme.coverBg,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: _theme.border, width: 1.5),
+                                ),
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Container(
+                                      width: 112,
+                                      height: 112,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.white.withValues(alpha: 0.08),
+                                        ),
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 78,
+                                      height: 78,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.white.withValues(alpha: 0.08),
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      widget.track.artist.length >= 2
+                                          ? widget.track.artist.substring(0, 2).toUpperCase()
+                                          : widget.track.artist.toUpperCase(),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 34,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 1.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                widget.track.title,
+                                maxLines: 2,
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.2,
+                                  color: _theme.fg,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                widget.track.artist,
+                                maxLines: 1,
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, color: _theme.muted),
+                              ),
+                              const SizedBox(height: 12),
+                              Container(
+                                width: 28,
+                                height: 2.5,
+                                decoration: BoxDecoration(
+                                  color: _theme.accent,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              ...displayLines.take(4).map(
+                                    (line) => Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Text(
+                                        line,
+                                        maxLines: 2,
+                                        textAlign: TextAlign.center,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12,
+                                          height: 1.35,
+                                          fontWeight: FontWeight.w500,
                                           color: _theme.fg,
                                         ),
                                       ),
-                                      Text(
-                                        widget.track.artist,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontSize: 11, color: _theme.muted),
-                                      ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 18),
-                            ...displayLines.map(
-                              (line) => Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child: Text(
-                                  line,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    height: 1.35,
-                                    fontWeight: FontWeight.w700,
-                                    color: _theme.fg,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              height: 22,
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: List.generate(
-                                  widget.track.waveform.take(28).length,
-                                  (i) => Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 0.7),
-                                      child: FractionallySizedBox(
-                                        heightFactor: widget.track.waveform[i].clamp(0.2, 1.0),
-                                        alignment: Alignment.bottomCenter,
-                                        child: Container(
-                                          color: i < 12
-                                              ? _theme.accent
-                                              : _theme.muted.withValues(alpha: 0.35),
+                            ],
+                          ),
+
+                          // Alt Dalga Formu & "OzSound'da Dinle" Etiketi
+                          Column(
+                            children: [
+                              SizedBox(
+                                height: 18,
+                                width: 180,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: List.generate(
+                                    widget.track.waveform.take(26).length,
+                                    (i) => Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 0.7),
+                                        child: FractionallySizedBox(
+                                          heightFactor: widget.track.waveform[i].clamp(0.2, 1.0),
+                                          alignment: Alignment.bottomCenter,
+                                          child: Container(
+                                            color: i < 11
+                                                ? _theme.accent
+                                                : _theme.muted.withValues(alpha: 0.35),
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'osmanuguz.github.io/OzSound',
-                              style: TextStyle(fontSize: 9, color: _theme.muted),
-                            ),
-                          ],
-                        ),
-                      ],
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: _theme.pillBg,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  "OzSound'da Dinle",
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: _theme.pillFg,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
+
             const SizedBox(height: 18),
+
+            // Doğrudan Şarkı Linki (Story Bağlantı Etiketi için)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                border: Border.all(color: border),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'STORY BAĞLANTI ETİKETİ (ŞARKIYA YÖNLENDİRİR)',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: muted),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _trackUrl,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: fg),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: _copyTrackLink,
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: border),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      minimumSize: Size.zero,
+                    ),
+                    child: Text(
+                      _linkCopied ? 'Kopyalandı' : 'Kopyala',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: _linkCopied ? const Color(0xFF10B981) : fg,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
             // Tema seçimi
             Text(
               'KART TEMASI',
@@ -304,10 +474,11 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
                 );
               }).toList(),
             ),
+
             if (_lyricLines.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(
-                'SÖZ SATIRLARI (EN FAZLA 4 SATIR)',
+                'SÖZ SATIRLARI (BAŞLANGIÇ SEÇİLİ · EN FAZLA 4 SATIR)',
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: muted),
               ),
               const SizedBox(height: 8),
@@ -347,7 +518,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
               onPressed: _busy ? null : _shareStory,
               icon: const Icon(Icons.share_rounded, size: 18),
               label: Text(
-                _busy ? 'Hazırlanıyor...' : 'Instagram Story’de Paylaş',
+                _busy ? 'Hazırlanıyor...' : 'Instagram Story’de Paylaş (Link Kopyalanır)',
                 style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
               ),
               style: FilledButton.styleFrom(
