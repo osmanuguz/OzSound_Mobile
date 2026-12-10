@@ -1,3 +1,21 @@
+import 'dart:convert';
+import 'package:flutter/widgets.dart';
+
+ImageProvider? decodeDataUrlImage(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return null;
+  final trimmed = raw.trim();
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return NetworkImage(trimmed);
+  }
+  try {
+    final idx = trimmed.indexOf(',');
+    final b64 = idx >= 0 ? trimmed.substring(idx + 1) : trimmed;
+    return MemoryImage(base64Decode(b64));
+  } catch (_) {
+    return null;
+  }
+}
+
 enum SpatialMode {
   standard('Stereo'),
   atmosHrtf('3D Atmos'),
@@ -95,6 +113,7 @@ class Track {
     this.likedByMe = false,
     this.assetPath,
     this.filePath,
+    this.coverImageUrl,
     this.description = '',
     this.lyrics,
     required this.waveform,
@@ -113,6 +132,7 @@ class Track {
   final bool likedByMe;
   final String? assetPath;
   final String? filePath;
+  final String? coverImageUrl;
   final String description;
   final String? lyrics;
   final List<double> waveform;
@@ -138,6 +158,7 @@ class Track {
       likedByMe: likedByMe ?? this.likedByMe,
       assetPath: assetPath,
       filePath: filePath,
+      coverImageUrl: coverImageUrl,
       description: description,
       lyrics: lyrics,
       waveform: waveform,
@@ -158,6 +179,7 @@ class Track {
         'likedByMe': likedByMe,
         'assetPath': assetPath,
         'filePath': filePath,
+        'coverImageUrl': coverImageUrl,
         'description': description,
         'lyrics': lyrics,
         'waveform': waveform,
@@ -177,6 +199,7 @@ class Track {
         likedByMe: json['likedByMe'] == true,
         assetPath: json['assetPath']?.toString(),
         filePath: json['filePath']?.toString(),
+        coverImageUrl: json['coverImageUrl']?.toString(),
         description: json['description']?.toString() ?? '',
         lyrics: json['lyrics']?.toString(),
         waveform: (json['waveform'] as List?)

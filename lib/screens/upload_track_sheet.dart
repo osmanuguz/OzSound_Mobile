@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -20,6 +23,7 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
   String _genre = 'Indie / Alternatif';
   String? _filePath;
   String? _fileName;
+  String? _coverDataUrl;
 
   @override
   void dispose() {
@@ -42,6 +46,26 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
     }
   }
 
+  Future<void> _pickCover() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.image);
+    final path = result?.files.single.path;
+    if (path == null) return;
+    final bytes = await File(path).readAsBytes();
+    if (bytes.length > 500 * 1024) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Kapak fotoğrafı en fazla 500 KB olmalıdır.'),
+          ),
+        );
+      }
+      return;
+    }
+    setState(() {
+      _coverDataUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    });
+  }
+
   void _publish() {
     final title = _titleCtrl.text.trim();
     final artist = _artistCtrl.text.trim();
@@ -57,6 +81,7 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
       likes: 0,
       filePath: _filePath,
       assetPath: _filePath == null ? 'assets/audio/gece_surusu.mp3' : null,
+      coverImageUrl: _coverDataUrl,
       description: 'Bağımsız sanatçı yayını',
       lyrics: _lyricsCtrl.text.trim().isEmpty ? null : _lyricsCtrl.text.trim(),
       waveform: generateWaveform('$title-$artist'),
@@ -77,6 +102,7 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
     final border = dark ? const Color(0xFF2A2A2A) : const Color(0xFFE0E0E0);
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
     final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
+    final coverImg = decodeDataUrlImage(_coverDataUrl);
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -102,6 +128,43 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: Icon(Icons.close, size: 20, color: muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              // Kapak Fotoğrafı Seçici
+              Row(
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: dark ? const Color(0xFF1C1C1C) : const Color(0xFFF0F0F0),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: border),
+                      image: coverImg != null
+                          ? DecorationImage(image: coverImg, fit: BoxFit.cover)
+                          : null,
+                    ),
+                    child: coverImg == null
+                        ? Icon(Icons.album_outlined, size: 24, color: muted)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickCover,
+                      icon: const Icon(Icons.image_outlined, size: 17),
+                      label: Text(
+                        coverImg != null ? 'Kapağı Değiştir' : 'Albüm Kapağı Seç',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: fg,
+                        side: BorderSide(color: border),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                      ),
+                    ),
                   ),
                 ],
               ),

@@ -120,39 +120,49 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                 )
               else
                 Center(
-                  child: Container(
-                    width: 240,
-                    height: 240,
-                    decoration: BoxDecoration(
-                      color: dark ? const Color(0xFF1C1C1C) : const Color(0xFF262626),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: border),
-                    ),
-                    alignment: Alignment.center,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          track.artist.length >= 2
-                              ? track.artist.substring(0, 2).toUpperCase()
-                              : track.artist.toUpperCase(),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 44,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 2,
-                          ),
+                  child: Builder(
+                    builder: (_) {
+                      final coverImg = decodeDataUrlImage(track.coverImageUrl);
+                      return Container(
+                        width: 240,
+                        height: 240,
+                        decoration: BoxDecoration(
+                          color: dark ? const Color(0xFF1C1C1C) : const Color(0xFF262626),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: border),
+                          image: coverImg != null
+                              ? DecorationImage(image: coverImg, fit: BoxFit.cover)
+                              : null,
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          track.genre,
-                          style: const TextStyle(
-                            color: Color(0xFFA3A3A3),
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
+                        alignment: Alignment.center,
+                        child: coverImg == null
+                            ? Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    track.artist.length >= 2
+                                        ? track.artist.substring(0, 2).toUpperCase()
+                                        : track.artist.toUpperCase(),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 44,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    track.genre,
+                                    style: const TextStyle(
+                                      color: Color(0xFFA3A3A3),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : null,
+                      );
+                    },
                   ),
                 ),
 

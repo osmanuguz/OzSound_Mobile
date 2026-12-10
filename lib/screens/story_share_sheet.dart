@@ -130,33 +130,28 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     setState(() => _busy = true);
     try {
       await _copyTrackLink();
+      await WidgetsBinding.instance.endOfFrame;
       final boundary =
           _cardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-      if (boundary == null) return;
-      final image = await boundary.toImage(pixelRatio: 3.5);
+      if (boundary == null) {
+        throw StateError('Story kartı henüz hazır değil, lütfen tekrar dene.');
+      }
+      final image = await boundary.toImage(pixelRatio: 3.0);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (byteData == null) return;
+      if (byteData == null) {
+        throw StateError('Story görseli oluşturulamadı.');
+      }
       final bytes = byteData.buffer.asUint8List();
 
       final dir = await getTemporaryDirectory();
       final file = File(
-        '${dir.path}${Platform.pathSeparator}ozsound_story_${widget.track.id}.png',
+        '${dir.path}${Platform.pathSeparator}ozsound_story_share.png',
       );
       await file.writeAsBytes(bytes, flush: true);
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Şarkı linki panoya kopyalandı — Instagram Story’de Bağlantı (Link) çıkartmasına yapıştırabilirsin.',
-            ),
-            duration: Duration(seconds: 3),
-          ),
-        );
-      }
-
       await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'image/png')],
+        [XFile(file.path, mimeType: 'image/png', name: 'ozsound_story.png')],
+        subject: '${widget.track.title} — ${widget.track.artist}',
         text: '${widget.track.title} — ${widget.track.artist}\n$_trackUrl',
       );
     } catch (e) {
@@ -250,102 +245,132 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
                           ),
 
                           // Ortada Büyük Kapak + Şarkı Adı + Sanatçı + Sözlerin Başı
-                          Column(
-                            children: [
-                              Container(
-                                width: 146,
-                                height: 146,
-                                decoration: BoxDecoration(
-                                  color: _theme.coverBg,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(color: _theme.border, width: 1.5),
-                                ),
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    Container(
-                                      width: 112,
-                                      height: 112,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: Colors.white.withValues(alpha: 0.08),
-                                        ),
-                                      ),
-                                    ),
-                                    Container(
-                                      width: 78,
-                                      height: 78,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: Colors.white.withValues(alpha: 0.08),
-                                        ),
-                                      ),
-                                    ),
-                                    Text(
-                                      widget.track.artist.length >= 2
-                                          ? widget.track.artist.substring(0, 2).toUpperCase()
-                                          : widget.track.artist.toUpperCase(),
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 34,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 1.5,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                widget.track.title,
-                                maxLines: 2,
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.2,
-                                  color: _theme.fg,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                widget.track.artist,
-                                maxLines: 1,
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 12, color: _theme.muted),
-                              ),
-                              const SizedBox(height: 12),
-                              Container(
-                                width: 28,
-                                height: 2.5,
-                                decoration: BoxDecoration(
-                                  color: _theme.accent,
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              ...displayLines.take(4).map(
-                                    (line) => Padding(
-                                      padding: const EdgeInsets.only(bottom: 4),
-                                      child: Text(
-                                        line,
-                                        maxLines: 2,
-                                        textAlign: TextAlign.center,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          height: 1.35,
-                                          fontWeight: FontWeight.w500,
-                                          color: _theme.fg,
-                                        ),
-                                      ),
-                                    ),
+                          Expanded(
+                            child: Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: SizedBox(
+                                  width: 224,
+                                  child: Builder(
+                                    builder: (_) {
+                                      final coverImg =
+                                          decodeDataUrlImage(widget.track.coverImageUrl);
+                                      return Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 146,
+                                            height: 146,
+                                            decoration: BoxDecoration(
+                                              color: _theme.coverBg,
+                                              borderRadius: BorderRadius.circular(14),
+                                              border:
+                                                  Border.all(color: _theme.border, width: 1.5),
+                                              image: coverImg != null
+                                                  ? DecorationImage(
+                                                      image: coverImg,
+                                                      fit: BoxFit.cover,
+                                                    )
+                                                  : null,
+                                            ),
+                                            child: coverImg == null
+                                                ? Stack(
+                                                    alignment: Alignment.center,
+                                                    children: [
+                                                      Container(
+                                                        width: 112,
+                                                        height: 112,
+                                                        decoration: BoxDecoration(
+                                                          shape: BoxShape.circle,
+                                                          border: Border.all(
+                                                            color: Colors.white
+                                                                .withValues(alpha: 0.08),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      Container(
+                                                        width: 78,
+                                                        height: 78,
+                                                        decoration: BoxDecoration(
+                                                          shape: BoxShape.circle,
+                                                          border: Border.all(
+                                                            color: Colors.white
+                                                                .withValues(alpha: 0.08),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      Text(
+                                                        widget.track.artist.length >= 2
+                                                            ? widget.track.artist
+                                                                .substring(0, 2)
+                                                                .toUpperCase()
+                                                            : widget.track.artist.toUpperCase(),
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 34,
+                                                          fontWeight: FontWeight.w700,
+                                                          letterSpacing: 1.5,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  )
+                                                : null,
+                                          ),
+                                          const SizedBox(height: 14),
+                                          Text(
+                                            widget.track.title,
+                                            maxLines: 2,
+                                            textAlign: TextAlign.center,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
+                                              height: 1.2,
+                                              color: _theme.fg,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            widget.track.artist,
+                                            maxLines: 1,
+                                            textAlign: TextAlign.center,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontSize: 12, color: _theme.muted),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Container(
+                                            width: 28,
+                                            height: 2.5,
+                                            decoration: BoxDecoration(
+                                              color: _theme.accent,
+                                              borderRadius: BorderRadius.circular(2),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          ...displayLines.take(4).map(
+                                                (line) => Padding(
+                                                  padding: const EdgeInsets.only(bottom: 4),
+                                                  child: Text(
+                                                    line,
+                                                    maxLines: 2,
+                                                    textAlign: TextAlign.center,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      height: 1.35,
+                                                      fontWeight: FontWeight.w500,
+                                                      color: _theme.fg,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                        ],
+                                      );
+                                    },
                                   ),
-                            ],
+                                ),
+                              ),
+                            ),
                           ),
 
                           // Alt Dalga Formu & "OzSound'da Dinle" Etiketi
