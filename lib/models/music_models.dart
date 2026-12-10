@@ -120,6 +120,7 @@ class Track {
     required this.comments,
     required this.createdAt,
     this.isUserUploaded = false,
+    this.hasCloudAudio = false,
   });
 
   final String id;
@@ -139,6 +140,7 @@ class Track {
   final List<TrackComment> comments;
   final String createdAt;
   final bool isUserUploaded;
+  final bool hasCloudAudio;
 
   Track copyWith({
     int? plays,
@@ -165,6 +167,7 @@ class Track {
       comments: comments ?? this.comments,
       createdAt: createdAt,
       isUserUploaded: isUserUploaded,
+      hasCloudAudio: hasCloudAudio,
     );
   }
 
@@ -186,6 +189,7 @@ class Track {
         'comments': comments.map((c) => c.toJson()).toList(),
         'createdAt': createdAt,
         'isUserUploaded': isUserUploaded,
+        'hasCloudAudio': hasCloudAudio,
       };
 
   factory Track.fromJson(Map<String, dynamic> json) => Track(
@@ -212,6 +216,7 @@ class Track {
             const [],
         createdAt: json['createdAt']?.toString() ?? '2026-12-09',
         isUserUploaded: json['isUserUploaded'] == true,
+        hasCloudAudio: json['hasCloudAudio'] == true,
       );
 }
 

@@ -180,6 +180,7 @@ class MusicProvider extends ChangeNotifier {
   String? _selectedArtist;
 
   VoidCallback? onCloudRelevantStateChanged;
+  Future<String?> Function(String trackId)? onFetchCloudAudioFile;
 
   List<Track> get tracks => _tracks;
   List<Playlist> get playlists => _playlists;
@@ -500,10 +501,23 @@ class MusicProvider extends ChangeNotifier {
         loadedDur = await _player!.setAudioSource(
           AudioSource.file(cachedPath, tag: tag),
         );
-      } else if (track.filePath != null && track.filePath!.isNotEmpty) {
+      } else if (track.filePath != null &&
+          track.filePath!.isNotEmpty &&
+          File(track.filePath!).existsSync()) {
         loadedDur = await _player!.setAudioSource(
           AudioSource.file(track.filePath!, tag: tag),
         );
+      } else if (track.hasCloudAudio && onFetchCloudAudioFile != null) {
+        final cloudPath = await onFetchCloudAudioFile!(track.id);
+        if (cloudPath != null && File(cloudPath).existsSync()) {
+          loadedDur = await _player!.setAudioSource(
+            AudioSource.file(cloudPath, tag: tag),
+          );
+        } else if (track.assetPath != null && track.assetPath!.isNotEmpty) {
+          loadedDur = await _player!.setAudioSource(
+            AudioSource.asset(track.assetPath!, tag: tag),
+          );
+        }
       } else if (track.assetPath != null && track.assetPath!.isNotEmpty) {
         loadedDur = await _player!.setAudioSource(
           AudioSource.asset(track.assetPath!, tag: tag),

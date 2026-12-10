@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
@@ -15,6 +17,7 @@ enum CloudSyncStatus { idle, syncing, synced, error }
 class CloudSyncService extends ChangeNotifier {
   CloudSyncService(this._music) {
     _music.onCloudRelevantStateChanged = _schedulePush;
+    _music.onFetchCloudAudioFile = fetchCommunityAudioFile;
     _init();
   }
 
@@ -261,6 +264,7 @@ class CloudSyncService extends ChangeNotifier {
             comments: const [],
             createdAt: d['createdAt']?.toString() ?? '2026-12-10',
             isUserUploaded: true,
+            hasCloudAudio: d['hasCloudAudio'] == true,
           );
         }).toList();
         _music.mergeCommunityTracks(list);
@@ -295,6 +299,37 @@ class CloudSyncService extends ChangeNotifier {
   Future<void> publishCommunityTrack(Track track) async {
     if (!_firebaseAvailable || _user == null) return;
     try {
+      var hasCloudAudio = false;
+      var chunkCount = 0;
+
+      // Cihazdan seçilen gerçek MP3/WAV dosyasını 500 KB parçalara bölerek buluta yükle (<= 12 MB)
+      if (track.filePath != null && track.filePath!.isNotEmpty) {
+        final file = File(track.filePath!);
+        if (file.existsSync()) {
+          final bytes = await file.readAsBytes();
+          if (bytes.isNotEmpty && bytes.length <= 12 * 1024 * 1024) {
+            final b64 = base64Encode(bytes);
+            const chunkSize = 500000;
+            chunkCount = (b64.length / chunkSize).ceil();
+            final trackDoc =
+                FirebaseFirestore.instance.collection('community_tracks').doc(track.id);
+            for (var i = 0; i < chunkCount; i++) {
+              final start = i * chunkSize;
+              final end = (start + chunkSize > b64.length) ? b64.length : start + chunkSize;
+              await trackDoc
+                  .collection('audio_chunks')
+                  .doc(i.toString().padLeft(4, '0'))
+                  .set({
+                'index': i,
+                'data': b64.substring(start, end),
+                'mime': 'audio/mpeg',
+              });
+            }
+            hasCloudAudio = true;
+          }
+        }
+      }
+
       await FirebaseFirestore.instance.collection('community_tracks').doc(track.id).set({
         'title': track.title,
         'artist': track.artist,
@@ -303,6 +338,8 @@ class CloudSyncService extends ChangeNotifier {
         'plays': track.plays,
         'likes': track.likes,
         'audioUrl': './audio/gece_surusu.mp3',
+        'hasCloudAudio': hasCloudAudio,
+        'chunkCount': chunkCount,
         'coverImageUrl': track.coverImageUrl ?? '',
         'lyrics': track.lyrics ?? '',
         'description': track.description,
@@ -313,6 +350,43 @@ class CloudSyncService extends ChangeNotifier {
       });
     } catch (e) {
       debugPrint('Topluluk parçası yayınlama hatası: $e');
+    }
+  }
+
+  Future<String?> fetchCommunityAudioFile(String trackId) async {
+    if (!_firebaseAvailable) return null;
+    try {
+      final dir = await getTemporaryDirectory();
+      final cacheFile = File('${dir.path}${Platform.pathSeparator}cloud_$trackId.mp3');
+      if (cacheFile.existsSync() && cacheFile.lengthSync() > 0) {
+        return cacheFile.path;
+      }
+
+      final snap = await FirebaseFirestore.instance
+          .collection('community_tracks')
+          .doc(trackId)
+          .collection('audio_chunks')
+          .get();
+      if (snap.docs.isEmpty) return null;
+
+      final parts = snap.docs.map((d) {
+        final data = d.data();
+        return (
+          index: (data['index'] as num?)?.toInt() ?? 0,
+          chunk: data['data']?.toString() ?? '',
+        );
+      }).toList()
+        ..sort((a, b) => a.index.compareTo(b.index));
+
+      final fullB64 = parts.map((p) => p.chunk).join();
+      if (fullB64.isEmpty) return null;
+
+      final bytes = base64Decode(fullB64);
+      await cacheFile.writeAsBytes(bytes, flush: true);
+      return cacheFile.path;
+    } catch (e) {
+      debugPrint('Bulut ses indirme hatası: $e');
+      return null;
     }
   }
 
