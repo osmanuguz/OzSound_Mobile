@@ -301,6 +301,15 @@ class CloudSyncService extends ChangeNotifier {
     }
   }
 
+  Future<void> deleteCommunityTrack(String trackId) async {
+    if (!_firebaseAvailable || _user == null) return;
+    try {
+      await FirebaseFirestore.instance.collection('community_tracks').doc(trackId).delete();
+    } catch (e) {
+      debugPrint('Topluluk parçası silme hatası: $e');
+    }
+  }
+
   @override
   void dispose() {
     _debounceTimer?.cancel();

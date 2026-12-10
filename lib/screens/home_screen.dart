@@ -45,6 +45,30 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _confirmDeleteTrack(Track track) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Parçayı Sil'),
+        content: Text('"${track.title}" parçasını silmek istediğine emin misin?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('İptal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            child: const Text('Sil'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    context.read<MusicProvider>().deleteTrack(track.id);
+    context.read<CloudSyncService>().deleteCommunityTrack(track.id);
+  }
+
   void _openTrackDetails(Track track) {
     final authorCtrl = TextEditingController();
     final commentCtrl = TextEditingController();
@@ -759,6 +783,13 @@ class _HomeScreenState extends State<HomeScreen> {
                             : muted,
                       ),
                     ),
+                    if (track.isUserUploaded) ...[
+                      const SizedBox(width: 16),
+                      InkWell(
+                        onTap: () => _confirmDeleteTrack(track),
+                        child: Icon(Icons.delete_outline, size: 16, color: muted),
+                      ),
+                    ],
                     const Spacer(),
                     Text(
                       '${track.plays} dinlenme',
@@ -1057,7 +1088,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   subtitle: Text('${t.artist} · ${t.genre}', style: TextStyle(fontSize: 11, color: muted)),
                   trailing: IconButton(
                     icon: Icon(Icons.delete_outline, color: muted),
-                    onPressed: () => music.deleteTrack(t.id),
+                    onPressed: () => _confirmDeleteTrack(t),
                   ),
                   onTap: () => music.playTrack(t.id),
                 ),
