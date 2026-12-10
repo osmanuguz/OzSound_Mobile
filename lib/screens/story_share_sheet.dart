@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -85,6 +86,8 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   _StoryTheme _theme = _StoryTheme.dark;
   late final List<String> _lyricLines;
   late List<int> _selectedIndices;
+  Uint8List? _coverBytes;
+  ImageProvider? _coverProvider;
   bool _busy = false;
 
   String get _trackUrl =>
@@ -103,6 +106,20 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
       _lyricLines.length > 3 ? 3 : _lyricLines.length,
       (i) => i,
     );
+
+    final rawCover = widget.track.coverImageUrl?.trim();
+    if (rawCover != null && rawCover.isNotEmpty) {
+      if (rawCover.startsWith('http://') || rawCover.startsWith('https://')) {
+        _coverProvider = NetworkImage(rawCover);
+      } else {
+        try {
+          final idx = rawCover.indexOf(',');
+          final b64 = idx >= 0 ? rawCover.substring(idx + 1) : rawCover;
+          _coverBytes = base64Decode(b64);
+          _coverProvider = MemoryImage(_coverBytes!);
+        } catch (_) {}
+      }
+    }
   }
 
   void _toggleLine(int idx) {
@@ -122,7 +139,11 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     setState(() => _busy = true);
     try {
       await Clipboard.setData(ClipboardData(text: _trackUrl));
+      if (_coverProvider != null && mounted) {
+        await precacheImage(_coverProvider!, context);
+      }
       await WidgetsBinding.instance.endOfFrame;
+      await Future<void>.delayed(const Duration(milliseconds: 60));
       final boundary =
           _cardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) {
@@ -258,179 +279,175 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
                             ],
                           ),
 
-                          // Ortada Büyük Kapak + Şarkı Adı + Sanatçı + Sözlerin Başı
+                          // Ortada Büyük Kapak + Şarkı Adı + Sanatçı + OzSound'da Dinle + Sözlerin Başı
                           Expanded(
                             child: Center(
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: SizedBox(
                                   width: 224,
-                                  child: Builder(
-                                    builder: (_) {
-                                      final coverImg =
-                                          decodeDataUrlImage(widget.track.coverImageUrl);
-                                      return Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Container(
-                                            width: 146,
-                                            height: 146,
-                                            decoration: BoxDecoration(
-                                              color: _theme.coverBg,
-                                              borderRadius: BorderRadius.circular(14),
-                                              border:
-                                                  Border.all(color: _theme.border, width: 1.5),
-                                              image: coverImg != null
-                                                  ? DecorationImage(
-                                                      image: coverImg,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(14),
+                                        child: Container(
+                                          width: 146,
+                                          height: 146,
+                                          decoration: BoxDecoration(
+                                            color: _theme.coverBg,
+                                            borderRadius: BorderRadius.circular(14),
+                                            border:
+                                                Border.all(color: _theme.border, width: 1.5),
+                                          ),
+                                          child: _coverBytes != null
+                                              ? Image.memory(
+                                                  _coverBytes!,
+                                                  width: 146,
+                                                  height: 146,
+                                                  fit: BoxFit.cover,
+                                                  gaplessPlayback: true,
+                                                )
+                                              : _coverProvider != null
+                                                  ? Image(
+                                                      image: _coverProvider!,
+                                                      width: 146,
+                                                      height: 146,
                                                       fit: BoxFit.cover,
+                                                      gaplessPlayback: true,
                                                     )
-                                                  : null,
-                                            ),
-                                            child: coverImg == null
-                                                ? Stack(
-                                                    alignment: Alignment.center,
-                                                    children: [
-                                                      Container(
-                                                        width: 112,
-                                                        height: 112,
-                                                        decoration: BoxDecoration(
-                                                          shape: BoxShape.circle,
-                                                          border: Border.all(
-                                                            color: Colors.white
-                                                                .withValues(alpha: 0.08),
+                                                  : Stack(
+                                                      alignment: Alignment.center,
+                                                      children: [
+                                                        Container(
+                                                          width: 112,
+                                                          height: 112,
+                                                          decoration: BoxDecoration(
+                                                            shape: BoxShape.circle,
+                                                            border: Border.all(
+                                                              color: Colors.white
+                                                                  .withValues(alpha: 0.08),
+                                                            ),
                                                           ),
                                                         ),
-                                                      ),
-                                                      Container(
-                                                        width: 78,
-                                                        height: 78,
-                                                        decoration: BoxDecoration(
-                                                          shape: BoxShape.circle,
-                                                          border: Border.all(
-                                                            color: Colors.white
-                                                                .withValues(alpha: 0.08),
+                                                        Container(
+                                                          width: 78,
+                                                          height: 78,
+                                                          decoration: BoxDecoration(
+                                                            shape: BoxShape.circle,
+                                                            border: Border.all(
+                                                              color: Colors.white
+                                                                  .withValues(alpha: 0.08),
+                                                            ),
                                                           ),
                                                         ),
-                                                      ),
-                                                      Text(
-                                                        widget.track.artist.length >= 2
-                                                            ? widget.track.artist
-                                                                .substring(0, 2)
-                                                                .toUpperCase()
-                                                            : widget.track.artist.toUpperCase(),
-                                                        style: const TextStyle(
-                                                          color: Colors.white,
-                                                          fontSize: 34,
-                                                          fontWeight: FontWeight.w700,
-                                                          letterSpacing: 1.5,
+                                                        Text(
+                                                          widget.track.artist.length >= 2
+                                                              ? widget.track.artist
+                                                                  .substring(0, 2)
+                                                                  .toUpperCase()
+                                                              : widget.track.artist.toUpperCase(),
+                                                          style: const TextStyle(
+                                                            color: Colors.white,
+                                                            fontSize: 34,
+                                                            fontWeight: FontWeight.w700,
+                                                            letterSpacing: 1.5,
+                                                          ),
                                                         ),
-                                                      ),
-                                                    ],
-                                                  )
-                                                : null,
-                                          ),
-                                          const SizedBox(height: 14),
-                                          Text(
-                                            widget.track.title,
-                                            maxLines: 2,
-                                            textAlign: TextAlign.center,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w700,
-                                              height: 1.2,
-                                              color: _theme.fg,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            widget.track.artist,
-                                            maxLines: 1,
-                                            textAlign: TextAlign.center,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(fontSize: 12, color: _theme.muted),
-                                          ),
-                                          const SizedBox(height: 10),
-                                          Container(
-                                            width: 28,
-                                            height: 2.5,
-                                            decoration: BoxDecoration(
-                                              color: _theme.accent,
-                                              borderRadius: BorderRadius.circular(2),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 10),
-                                          ...displayLines.take(4).map(
-                                                (line) => Padding(
-                                                  padding: const EdgeInsets.only(bottom: 4),
-                                                  child: Text(
-                                                    line,
-                                                    maxLines: 2,
-                                                    textAlign: TextAlign.center,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                      fontSize: 12,
-                                                      height: 1.35,
-                                                      fontWeight: FontWeight.w500,
-                                                      color: _theme.fg,
+                                                      ],
                                                     ),
-                                                  ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+                                      Text(
+                                        widget.track.title,
+                                        maxLines: 2,
+                                        textAlign: TextAlign.center,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          height: 1.2,
+                                          color: _theme.fg,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        widget.track.artist,
+                                        maxLines: 1,
+                                        textAlign: TextAlign.center,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 12, color: _theme.muted),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      // Sanatçının hemen altında "OzSound'da Dinle" etiketi
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _theme.pillBg,
+                                          borderRadius: BorderRadius.circular(20),
+                                        ),
+                                        child: Text(
+                                          "OzSound'da Dinle",
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: _theme.pillFg,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      ...displayLines.take(4).map(
+                                            (line) => Padding(
+                                              padding: const EdgeInsets.only(bottom: 4),
+                                              child: Text(
+                                                line,
+                                                maxLines: 2,
+                                                textAlign: TextAlign.center,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  height: 1.35,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: _theme.fg,
                                                 ),
                                               ),
-                                        ],
-                                      );
-                                    },
+                                            ),
+                                          ),
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
                           ),
 
-                          // Alt Dalga Formu & "OzSound'da Dinle" Etiketi
-                          Column(
-                            children: [
-                              SizedBox(
-                                height: 18,
-                                width: 180,
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: List.generate(
-                                    widget.track.waveform.take(26).length,
-                                    (i) => Expanded(
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 0.7),
-                                        child: FractionallySizedBox(
-                                          heightFactor: widget.track.waveform[i].clamp(0.2, 1.0),
-                                          alignment: Alignment.bottomCenter,
-                                          child: Container(
-                                            color: i < 11
-                                                ? _theme.accent
-                                                : _theme.muted.withValues(alpha: 0.35),
-                                          ),
-                                        ),
+                          // Alt Dalga Formu
+                          SizedBox(
+                            height: 18,
+                            width: 180,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: List.generate(
+                                widget.track.waveform.take(26).length,
+                                (i) => Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 0.7),
+                                    child: FractionallySizedBox(
+                                      heightFactor: widget.track.waveform[i].clamp(0.2, 1.0),
+                                      alignment: Alignment.bottomCenter,
+                                      child: Container(
+                                        color: i < 11
+                                            ? _theme.accent
+                                            : _theme.muted.withValues(alpha: 0.35),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 10),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: _theme.pillBg,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  "OzSound'da Dinle",
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: _theme.pillFg,
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ],
                       ),
