@@ -11,11 +11,21 @@ enum SpatialMode {
 const List<String> kTrackGenres = [
   'Tümü',
   'Türkçe Pop',
+  'Pop',
   'Indie / Alternatif',
   'Rap / Hip-Hop',
   'Anadolu Rock',
+  'Rock / Metal',
+  'Arabesk / Fantezi',
+  'Türk Halk Müziği',
+  'Türk Sanat Müziği',
   'Lo-Fi / Beat',
+  'Elektronik / EDM',
+  'R&B / Soul',
+  'Caz / Blues',
+  'Klasik',
   'Akustik',
+  'Enstrümantal',
 ];
 
 List<double> generateWaveform(String seed, {int bars = 48}) {
