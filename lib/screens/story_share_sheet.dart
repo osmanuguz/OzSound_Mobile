@@ -199,9 +199,11 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
         ),
       ),
       body: SafeArea(
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             // 9:16 Story Kartı: Ortada Büyük Kapak → Şarkı Adı → Sanatçı → Şarkı Sözleri
             Center(
               child: RepaintBoundary(
@@ -553,6 +555,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
