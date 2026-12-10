@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../widgets/waveform_bars.dart';
+import 'story_share_sheet.dart';
 
 class NowPlayingSheet extends StatefulWidget {
   const NowPlayingSheet({super.key});
@@ -50,6 +51,17 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
         ),
         centerTitle: true,
         actions: [
+          IconButton(
+            tooltip: 'Instagram Story Paylaş',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => StoryShareSheet(track: track),
+                ),
+              );
+            },
+            icon: Icon(Icons.auto_awesome_motion_outlined, size: 20, color: fg),
+          ),
           TextButton(
             onPressed: () => setState(() => _showLyrics = !_showLyrics),
             child: Text(

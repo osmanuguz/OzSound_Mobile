@@ -8,6 +8,7 @@ import '../services/cloud_sync_service.dart';
 import '../widgets/waveform_bars.dart';
 import 'artist_profile_screen.dart';
 import 'now_playing_sheet.dart';
+import 'story_share_sheet.dart';
 import 'upload_track_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -756,6 +757,23 @@ class _HomeScreenState extends State<HomeScreen> {
                         );
                       },
                       child: Icon(Icons.share_outlined, size: 15, color: muted),
+                    ),
+                    const SizedBox(width: 16),
+                    InkWell(
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => StoryShareSheet(track: track),
+                          ),
+                        );
+                      },
+                      child: Row(
+                        children: [
+                          Icon(Icons.auto_awesome_motion_outlined, size: 15, color: muted),
+                          const SizedBox(width: 3),
+                          Text('Story', style: TextStyle(fontSize: 11, color: muted)),
+                        ],
+                      ),
                     ),
                     const SizedBox(width: 16),
                     InkWell(
