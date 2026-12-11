@@ -245,9 +245,9 @@ class Playlist {
   final List<String> trackIds;
   final String createdAt;
 
-  Playlist copyWith({List<String>? trackIds}) => Playlist(
+  Playlist copyWith({String? name, List<String>? trackIds}) => Playlist(
         id: id,
-        name: name,
+        name: name ?? this.name,
         trackIds: trackIds ?? this.trackIds,
         createdAt: createdAt,
       );

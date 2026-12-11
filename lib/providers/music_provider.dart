@@ -855,6 +855,32 @@ class MusicProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void renamePlaylist(String playlistId, String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    _playlists = _playlists
+        .map((pl) => pl.id == playlistId ? pl.copyWith(name: trimmed) : pl)
+        .toList();
+    _saveLocalState();
+    notifyListeners();
+  }
+
+  void deletePlaylist(String playlistId) {
+    _playlists = _playlists.where((pl) => pl.id != playlistId).toList();
+    _saveLocalState();
+    notifyListeners();
+  }
+
+  Future<void> playPlaylist(String playlistId) async {
+    final pl = _playlists.where((p) => p.id == playlistId).firstOrNull;
+    if (pl == null) return;
+    final validIds =
+        pl.trackIds.where((id) => _tracks.any((t) => t.id == id)).toList();
+    if (validIds.isEmpty) return;
+    _upNextIds = validIds.skip(1).toList();
+    await playTrack(validIds.first);
+  }
+
   void toggleTrackInPlaylist(String playlistId, String trackId) {
     _playlists = _playlists.map((pl) {
       if (pl.id != playlistId) return pl;

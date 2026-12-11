@@ -1169,13 +1169,80 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          pl.name,
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: fg),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                pl.name,
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: fg),
+                              ),
+                              Text(
+                                '${plTracks.length} parça',
+                                style: TextStyle(fontSize: 11, color: muted),
+                              ),
+                            ],
+                          ),
                         ),
-                        Text(
-                          '${plTracks.length} parça',
-                          style: TextStyle(fontSize: 12, color: muted),
+                        if (plTracks.isNotEmpty)
+                          FilledButton.icon(
+                            onPressed: () => music.playPlaylist(pl.id),
+                            icon: const Icon(Icons.play_arrow_rounded, size: 15),
+                            label: const Text('Tümünü Çal', style: TextStyle(fontSize: 11)),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFFF5500),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              minimumSize: Size.zero,
+                            ),
+                          ),
+                        IconButton(
+                          tooltip: 'Paylaş',
+                          icon: Icon(Icons.share_outlined, size: 16, color: muted),
+                          onPressed: () {
+                            Clipboard.setData(
+                              ClipboardData(
+                                text: 'https://osmanuguz.github.io/OzSound/?playlist=${pl.id}',
+                              ),
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Çalma listesi linki kopyalandı'),
+                                duration: Duration(seconds: 1),
+                              ),
+                            );
+                          },
+                        ),
+                        IconButton(
+                          tooltip: 'Yeniden Adlandır',
+                          icon: Icon(Icons.edit_outlined, size: 16, color: muted),
+                          onPressed: () async {
+                            final ctrl = TextEditingController(text: pl.name);
+                            final res = await showDialog<String>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('Listeyi Yeniden Adlandır'),
+                                content: TextField(controller: ctrl, autofocus: true),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.of(ctx).pop(),
+                                    child: const Text('İptal'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+                                    child: const Text('Kaydet'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (res != null && res.trim().isNotEmpty) {
+                              music.renamePlaylist(pl.id, res);
+                            }
+                          },
+                        ),
+                        IconButton(
+                          tooltip: 'Sil',
+                          icon: Icon(Icons.delete_outline, size: 16, color: muted),
+                          onPressed: () => music.deletePlaylist(pl.id),
                         ),
                       ],
                     ),
