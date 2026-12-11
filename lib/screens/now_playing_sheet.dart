@@ -5,7 +5,53 @@ import 'package:provider/provider.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../widgets/waveform_bars.dart';
+import 'car_mode_screen.dart';
 import 'story_share_sheet.dart';
+
+class _TimedLyricLine {
+  const _TimedLyricLine(this.timeSec, this.text);
+  final int timeSec;
+  final String text;
+}
+
+List<_TimedLyricLine> _parseTimedLyrics(String? raw, int durationSec) {
+  if (raw == null || raw.trim().isEmpty) return const [];
+  final rawLines = raw
+      .split('\n')
+      .map((l) => l.trim())
+      .where((l) => l.isNotEmpty)
+      .toList();
+  if (rawLines.isEmpty) return const [];
+
+  final tsRegex = RegExp(r'^\[(\d{1,2}):(\d{2})(?:\.\d+)?\]\s*(.*)$');
+  final hasTs = rawLines.any((l) => tsRegex.hasMatch(l));
+
+  if (hasTs) {
+    final result = <_TimedLyricLine>[];
+    var lastSec = 0;
+    for (final line in rawLines) {
+      final m = tsRegex.firstMatch(line);
+      if (m != null) {
+        lastSec = int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
+        final text = (m.group(3) ?? '').trim();
+        if (text.isNotEmpty) result.add(_TimedLyricLine(lastSec, text));
+      } else {
+        result.add(_TimedLyricLine(lastSec, line));
+      }
+    }
+    return result;
+  }
+
+  final safeDur = durationSec > rawLines.length * 4 ? durationSec : rawLines.length * 4;
+  final step = (safeDur / rawLines.length).floor().clamp(2, 60);
+  return [
+    for (var i = 0; i < rawLines.length; i++)
+      _TimedLyricLine(
+        (i * step).clamp(0, durationSec > 0 ? durationSec - 1 : i * step),
+        rawLines[i],
+      ),
+  ];
+}
 
 class NowPlayingSheet extends StatefulWidget {
   const NowPlayingSheet({super.key});
@@ -53,6 +99,17 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
         centerTitle: true,
         actions: [
           IconButton(
+            tooltip: 'Sürüş Modu',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const CarModeScreen(),
+                ),
+              );
+            },
+            icon: Icon(Icons.directions_car_outlined, size: 20, color: fg),
+          ),
+          IconButton(
             tooltip: 'Instagram Story Paylaş',
             onPressed: () {
               Navigator.of(context).push(
@@ -83,41 +140,122 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_showLyrics)
-                Container(
-                  height: 280,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: surface,
-                    border: Border.all(color: border),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'ŞARKI SÖZLERİ',
-                          style: TextStyle(
-                            fontSize: 11,
-                            letterSpacing: 1.1,
-                            fontWeight: FontWeight.w600,
-                            color: muted,
+                Builder(
+                  builder: (_) {
+                    final timedLines = _parseTimedLyrics(track.lyrics, totalSec);
+                    var activeIdx = -1;
+                    for (var i = 0; i < timedLines.length; i++) {
+                      if (currentSec >= timedLines[i].timeSec) {
+                        activeIdx = i;
+                      } else {
+                        break;
+                      }
+                    }
+                    return Container(
+                      height: 290,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: surface,
+                        border: Border.all(color: border),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'ZAMANLI ŞARKI SÖZLERİ',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  letterSpacing: 1.1,
+                                  fontWeight: FontWeight.w600,
+                                  color: muted,
+                                ),
+                              ),
+                              if (timedLines.isNotEmpty)
+                                Text(
+                                  'Satıra dokun & sar',
+                                  style: TextStyle(fontSize: 10, color: muted),
+                                ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          (track.lyrics != null && track.lyrics!.trim().isNotEmpty)
-                              ? track.lyrics!
-                              : 'Bu parça enstrümantal veya henüz şarkı sözü eklenmemiş.',
-                          style: TextStyle(
-                            fontSize: 16,
-                            height: 1.7,
-                            color: fg,
+                          const SizedBox(height: 10),
+                          Expanded(
+                            child: timedLines.isEmpty
+                                ? Text(
+                                    'Bu parça enstrümantal veya henüz şarkı sözü eklenmemiş.',
+                                    style: TextStyle(fontSize: 14, color: muted),
+                                  )
+                                : ListView.builder(
+                                    itemCount: timedLines.length,
+                                    itemBuilder: (_, idx) {
+                                      final line = timedLines[idx];
+                                      final isActive = idx == activeIdx;
+                                      return InkWell(
+                                        onTap: () => music.seek(Duration(seconds: line.timeSec)),
+                                        borderRadius: BorderRadius.circular(6),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 6,
+                                          ),
+                                          margin: const EdgeInsets.only(bottom: 2),
+                                          decoration: BoxDecoration(
+                                            color: isActive
+                                                ? const Color(0xFFFF5500).withValues(alpha: 0.12)
+                                                : Colors.transparent,
+                                            border: isActive
+                                                ? const Border(
+                                                    left: BorderSide(
+                                                      color: Color(0xFFFF5500),
+                                                      width: 2.5,
+                                                    ),
+                                                  )
+                                                : null,
+                                          ),
+                                          child: Row(
+                                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                                            textBaseline: TextBaseline.alphabetic,
+                                            children: [
+                                              Text(
+                                                formatTime(line.timeSec),
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontFamily: 'monospace',
+                                                  color: isActive
+                                                      ? const Color(0xFFFF5500)
+                                                      : muted,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Text(
+                                                  line.text,
+                                                  style: TextStyle(
+                                                    fontSize: 15,
+                                                    height: 1.4,
+                                                    fontWeight: isActive
+                                                        ? FontWeight.w700
+                                                        : FontWeight.w400,
+                                                    color: isActive
+                                                        ? const Color(0xFFFF5500)
+                                                        : fg,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
+                        ],
+                      ),
+                    );
+                  },
                 )
               else
                 Center(
