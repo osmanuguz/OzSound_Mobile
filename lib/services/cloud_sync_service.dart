@@ -107,12 +107,21 @@ class CloudSyncService extends ChangeNotifier {
           });
         }
 
+        final rawMyProfile = data['myProfile'];
+        final myProfile = <String, String>{};
+        if (rawMyProfile is Map) {
+          rawMyProfile.forEach((k, v) {
+            if (v != null) myProfile[k.toString()] = v.toString();
+          });
+        }
+
         final payload = {
           'likedTrackIds': liked,
           'followedArtists': followed,
           'recentlyPlayedIds': recent,
           'playlists': playlists.map((p) => p.toJson()).toList(),
           'artistProfiles': artistProfiles,
+          'myProfile': myProfile,
         };
         _lastSyncedJson = jsonEncode(payload);
         _cloudReady = true;
@@ -122,6 +131,7 @@ class CloudSyncService extends ChangeNotifier {
           recentlyPlayedIds: recent,
           playlists: playlists,
           artistProfiles: artistProfiles,
+          myProfile: myProfile,
         );
         _status = CloudSyncStatus.synced;
         notifyListeners();
@@ -146,6 +156,7 @@ class CloudSyncService extends ChangeNotifier {
       'recentlyPlayedIds': _music.recentlyPlayedIds,
       'playlists': _music.playlists.map((p) => p.toJson()).toList(),
       'artistProfiles': _music.artistProfiles,
+      'myProfile': _music.myProfile,
     };
     final serialized = jsonEncode(payload);
     if (serialized == _lastSyncedJson) return;
@@ -265,6 +276,7 @@ class CloudSyncService extends ChangeNotifier {
             createdAt: d['createdAt']?.toString() ?? '2026-12-10',
             isUserUploaded: true,
             hasCloudAudio: d['hasCloudAudio'] == true,
+            ownerUid: d['uid']?.toString(),
           );
         }).toList();
         _music.mergeCommunityTracks(list);

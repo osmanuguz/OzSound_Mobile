@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
@@ -142,10 +143,23 @@ final List<Playlist> kInitialPlaylists = [
 class MusicProvider extends ChangeNotifier {
   MusicProvider({bool enableAudio = true}) : _enableAudio = enableAudio {
     if (_enableAudio) {
-      _player = AudioPlayer();
+      _player = AudioPlayer(
+        handleInterruptions: true,
+        androidApplyAudioAttributes: true,
+      );
+      _configureAudioSession();
       _bindPlayerStreams();
     }
     _loadLocalState();
+  }
+
+  Future<void> _configureAudioSession() async {
+    try {
+      final session = await AudioSession.instance;
+      await session.configure(const AudioSessionConfiguration.music());
+    } catch (e) {
+      debugPrint('AudioSession yapılandırma uyarısı: $e');
+    }
   }
 
   static const _storageKey = 'ozsound_mobile_state_v1';
@@ -162,6 +176,10 @@ class MusicProvider extends ChangeNotifier {
   List<String> _recentlyPlayedIds = [];
   Map<String, String> _offlinePaths = {};
   Map<String, Map<String, String>> _artistProfiles = {};
+  Map<String, String> _myProfile = {
+    'displayName': '',
+    'bio': 'OzSound üzerinde müzik dinleyen ve paylaşan bağımsız sanatçı.',
+  };
 
   String? _activeTrackId = kInitialTracks.first.id;
   bool _isPlaying = false;
@@ -187,6 +205,7 @@ class MusicProvider extends ChangeNotifier {
   List<String> get followedArtists => _followedArtists;
   List<String> get recentlyPlayedIds => _recentlyPlayedIds;
   Map<String, Map<String, String>> get artistProfiles => _artistProfiles;
+  Map<String, String> get myProfile => _myProfile;
   Set<String> get offlineTrackIds => _offlinePaths.keys.toSet();
   List<Track> get offlineTracks =>
       _tracks.where((t) => _offlinePaths.containsKey(t.id)).toList();
@@ -286,6 +305,13 @@ class MusicProvider extends ChangeNotifier {
           return MapEntry(k.toString(), inner);
         });
       }
+      if (map['myProfile'] is Map) {
+        _myProfile = {
+          ..._myProfile,
+          ...(map['myProfile'] as Map)
+              .map((k, v) => MapEntry(k.toString(), v.toString())),
+        };
+      }
       if (map['playlists'] is List) {
         final loaded = (map['playlists'] as List)
             .map((e) => Playlist.fromJson(Map<String, dynamic>.from(e as Map)))
@@ -318,6 +344,7 @@ class MusicProvider extends ChangeNotifier {
         'recentlyPlayedIds': _recentlyPlayedIds,
         'offlinePaths': _offlinePaths,
         'artistProfiles': _artistProfiles,
+        'myProfile': _myProfile,
         'playlists': _playlists.map((p) => p.toJson()).toList(),
       };
       await prefs.setString(_storageKey, jsonEncode(data));
@@ -328,10 +355,12 @@ class MusicProvider extends ChangeNotifier {
     String artist, {
     String? bio,
     String? avatarDataUrl,
+    String? ownerUid,
     bool removeAvatar = false,
   }) {
     final prev = Map<String, String>.from(_artistProfiles[artist] ?? {});
     if (bio != null) prev['bio'] = bio.trim();
+    if (ownerUid != null && ownerUid.isNotEmpty) prev['ownerUid'] = ownerUid;
     if (removeAvatar) {
       prev.remove('avatarDataUrl');
     } else if (avatarDataUrl != null) {
@@ -342,12 +371,45 @@ class MusicProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateMyProfile({
+    String? displayName,
+    String? bio,
+    String? avatarDataUrl,
+    String? ownerUid,
+    bool removeAvatar = false,
+  }) {
+    final next = Map<String, String>.from(_myProfile);
+    if (displayName != null) next['displayName'] = displayName.trim();
+    if (bio != null) next['bio'] = bio.trim();
+    if (removeAvatar) {
+      next.remove('avatarDataUrl');
+    } else if (avatarDataUrl != null) {
+      next['avatarDataUrl'] = avatarDataUrl;
+    }
+    _myProfile = next;
+    final artistKey = (next['displayName'] ?? '').trim();
+    if (artistKey.isNotEmpty) {
+      final prevArtist = Map<String, String>.from(_artistProfiles[artistKey] ?? {});
+      prevArtist['bio'] = next['bio'] ?? '';
+      if (ownerUid != null && ownerUid.isNotEmpty) prevArtist['ownerUid'] = ownerUid;
+      if (removeAvatar) {
+        prevArtist.remove('avatarDataUrl');
+      } else if (next['avatarDataUrl'] != null) {
+        prevArtist['avatarDataUrl'] = next['avatarDataUrl']!;
+      }
+      _artistProfiles = {..._artistProfiles, artistKey: prevArtist};
+    }
+    _saveLocalState();
+    notifyListeners();
+  }
+
   void hydrateFromCloud({
     required List<String> likedTrackIds,
     required List<String> followedArtists,
     required List<String> recentlyPlayedIds,
     required List<Playlist> playlists,
     Map<String, Map<String, String>>? artistProfiles,
+    Map<String, String>? myProfile,
   }) {
     final likedSet = likedTrackIds.toSet();
     _followedArtists = List<String>.from(followedArtists);
@@ -357,6 +419,9 @@ class MusicProvider extends ChangeNotifier {
     }
     if (artistProfiles != null && artistProfiles.isNotEmpty) {
       _artistProfiles = {..._artistProfiles, ...artistProfiles};
+    }
+    if (myProfile != null && myProfile.isNotEmpty) {
+      _myProfile = {..._myProfile, ...myProfile};
     }
     _tracks = _tracks
         .map((t) => t.copyWith(likedByMe: likedSet.contains(t.id)))

@@ -121,6 +121,7 @@ class Track {
     required this.createdAt,
     this.isUserUploaded = false,
     this.hasCloudAudio = false,
+    this.ownerUid,
   });
 
   final String id;
@@ -141,6 +142,7 @@ class Track {
   final String createdAt;
   final bool isUserUploaded;
   final bool hasCloudAudio;
+  final String? ownerUid;
 
   Track copyWith({
     int? plays,
@@ -168,6 +170,7 @@ class Track {
       createdAt: createdAt,
       isUserUploaded: isUserUploaded,
       hasCloudAudio: hasCloudAudio,
+      ownerUid: ownerUid,
     );
   }
 
@@ -190,6 +193,7 @@ class Track {
         'createdAt': createdAt,
         'isUserUploaded': isUserUploaded,
         'hasCloudAudio': hasCloudAudio,
+        'ownerUid': ownerUid,
       };
 
   factory Track.fromJson(Map<String, dynamic> json) => Track(
@@ -217,6 +221,7 @@ class Track {
         createdAt: json['createdAt']?.toString() ?? '2026-12-09',
         isUserUploaded: json['isUserUploaded'] == true,
         hasCloudAudio: json['hasCloudAudio'] == true,
+        ownerUid: json['ownerUid']?.toString(),
       );
 }
 

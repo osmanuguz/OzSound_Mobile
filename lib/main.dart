@@ -15,6 +15,8 @@ Future<void> main() async {
       androidNotificationChannelId: 'com.osmanuguz.ozsound_mobile.channel.audio',
       androidNotificationChannelName: 'OzSound Medya Oynatıcı',
       androidNotificationOngoing: true,
+      androidStopForegroundOnPause: true,
+      androidNotificationIcon: 'mipmap/ic_launcher',
     );
   } catch (e) {
     debugPrint('Arka plan medya servisi uyarısı: $e');

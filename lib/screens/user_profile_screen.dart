@@ -1,0 +1,281 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/music_models.dart';
+import '../providers/music_provider.dart';
+import '../services/cloud_sync_service.dart';
+
+class UserProfileScreen extends StatefulWidget {
+  const UserProfileScreen({super.key});
+
+  @override
+  State<UserProfileScreen> createState() => _UserProfileScreenState();
+}
+
+class _UserProfileScreenState extends State<UserProfileScreen> {
+  late TextEditingController _nameCtrl;
+  late TextEditingController _bioCtrl;
+  String? _draftAvatar;
+  bool _removeAvatar = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final music = context.read<MusicProvider>();
+    final user = context.read<CloudSyncService>().user;
+    final currentName = (music.myProfile['displayName'] ?? '').trim().isNotEmpty
+        ? music.myProfile['displayName']!
+        : (user?.displayName ?? 'Sanatçı');
+    _nameCtrl = TextEditingController(text: currentName);
+    _bioCtrl = TextEditingController(text: music.myProfile['bio'] ?? '');
+    _draftAvatar = music.myProfile['avatarDataUrl'] ?? user?.photoURL;
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _bioCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    final picked = await FilePicker.platform.pickFiles(type: FileType.image);
+    final path = picked?.files.single.path;
+    if (path == null) return;
+    final bytes = await File(path).readAsBytes();
+    if (bytes.length > 450 * 1024) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Lütfen 450 KB altında bir fotoğraf seçin.')),
+        );
+      }
+      return;
+    }
+    setState(() {
+      _draftAvatar = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      _removeAvatar = false;
+    });
+  }
+
+  void _save() {
+    final user = context.read<CloudSyncService>().user;
+    context.read<MusicProvider>().updateMyProfile(
+          displayName: _nameCtrl.text,
+          bio: _bioCtrl.text,
+          avatarDataUrl: _draftAvatar,
+          ownerUid: user?.uid,
+          removeAvatar: _removeAvatar,
+        );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Profilin kaydedildi ve bulutla senkronize edildi'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final music = context.watch<MusicProvider>();
+    final user = context.watch<CloudSyncService>().user;
+    final dark = music.darkMode;
+    final bg = dark ? const Color(0xFF0C0C0C) : const Color(0xFFFAFAFA);
+    final surface = dark ? const Color(0xFF141414) : Colors.white;
+    final border = dark ? const Color(0xFF242424) : const Color(0xFFE5E5E5);
+    final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
+    final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
+
+    final avatarImg = _removeAvatar ? null : decodeDataUrlImage(_draftAvatar);
+    final uploadedCount = music.tracks.where((t) => t.isUserUploaded).length;
+
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: bg,
+        foregroundColor: fg,
+        elevation: 0,
+        title: const Text('Profilim', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: border),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: surface,
+                border: Border.all(color: border),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 32,
+                    backgroundColor: const Color(0xFF262626),
+                    backgroundImage: avatarImg,
+                    child: avatarImg == null
+                        ? Text(
+                            _nameCtrl.text.trim().length >= 2
+                                ? _nameCtrl.text.trim().substring(0, 2).toUpperCase()
+                                : 'OS',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 18,
+                            ),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (user?.email != null)
+                          Text(
+                            user!.email!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: muted),
+                          ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _pickPhoto,
+                              icon: const Icon(Icons.photo_camera_outlined, size: 15),
+                              label: const Text('Fotoğraf Değiştir', style: TextStyle(fontSize: 12)),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: fg,
+                                side: BorderSide(color: border),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                minimumSize: Size.zero,
+                              ),
+                            ),
+                            if (avatarImg != null)
+                              TextButton(
+                                onPressed: () {
+                                  setState(() {
+                                    _removeAvatar = true;
+                                    _draftAvatar = null;
+                                  });
+                                },
+                                child: const Text(
+                                  'Kaldır',
+                                  style: TextStyle(fontSize: 12, color: Colors.redAccent),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                _stat('Parça', '$uploadedCount', surface, border, fg, muted),
+                const SizedBox(width: 8),
+                _stat('Beğeni', '${music.likedTracks.length}', surface, border, fg, muted),
+                const SizedBox(width: 8),
+                _stat('Takip', '${music.followedArtists.length}', surface, border, fg, muted),
+                const SizedBox(width: 8),
+                _stat('Liste', '${music.playlists.length}', surface, border, fg, muted),
+              ],
+            ),
+            const SizedBox(height: 18),
+            TextField(
+              controller: _nameCtrl,
+              maxLength: 40,
+              style: TextStyle(fontSize: 14, color: fg),
+              decoration: InputDecoration(
+                labelText: 'Görünen Ad / Sanatçı Adı',
+                labelStyle: TextStyle(color: muted, fontSize: 13),
+                filled: true,
+                fillColor: surface,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Color(0xFFFF5500)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _bioCtrl,
+              maxLines: 3,
+              maxLength: 240,
+              style: TextStyle(fontSize: 13, color: fg),
+              decoration: InputDecoration(
+                labelText: 'Biyografi',
+                labelStyle: TextStyle(color: muted, fontSize: 13),
+                filled: true,
+                fillColor: surface,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Color(0xFFFF5500)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Bu profili yalnızca kendi hesabınla giriş yaptığında düzenleyebilirsin.',
+              style: TextStyle(fontSize: 11, color: muted),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _save,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFFF5500),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: const Text(
+                'Profili Kaydet',
+                style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stat(
+    String label,
+    String value,
+    Color surface,
+    Color border,
+    Color fg,
+    Color muted,
+  ) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: surface,
+          border: Border.all(color: border),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          children: [
+            Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg)),
+            const SizedBox(height: 2),
+            Text(label, style: TextStyle(fontSize: 10, color: muted)),
+          ],
+        ),
+      ),
+    );
+  }
+}

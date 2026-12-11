@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
+import '../services/cloud_sync_service.dart';
 
 const Map<String, ({String bio, int baseFollowers})> kArtistProfiles = {
   'SoundHelix (Telifsiz)': (
@@ -175,10 +176,12 @@ class ArtistProfileScreen extends StatelessWidget {
                     const SizedBox(height: 10),
                     FilledButton(
                       onPressed: () {
+                        final uid = context.read<CloudSyncService>().user?.uid;
                         context.read<MusicProvider>().updateArtistProfile(
                               artist,
                               bio: bioCtrl.text,
                               avatarDataUrl: draftAvatar,
+                              ownerUid: uid,
                               removeAvatar: removeAvatar,
                             );
                         Navigator.of(context).pop();
@@ -202,6 +205,7 @@ class ArtistProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final music = context.watch<MusicProvider>();
+    final cloudUser = context.watch<CloudSyncService>().user;
     final dark = music.darkMode;
     final bg = dark ? const Color(0xFF0C0C0C) : const Color(0xFFFAFAFA);
     final surface = dark ? const Color(0xFF141414) : Colors.white;
@@ -227,6 +231,13 @@ class ArtistProfileScreen extends StatelessWidget {
     final avatarDataUrl = custom?['avatarDataUrl'];
     final avatarImg = _decodeAvatar(avatarDataUrl);
     final followers = defaultProfile.baseFollowers + (isFollowed ? 1 : 0);
+    final myDisplayName = (music.myProfile['displayName'] ?? '').trim().toLowerCase();
+    final artistLower = artist.trim().toLowerCase();
+    final canEdit = cloudUser != null &&
+        (custom?['ownerUid'] == cloudUser.uid ||
+            (myDisplayName.isNotEmpty && myDisplayName == artistLower) ||
+            ((cloudUser.displayName ?? '').trim().toLowerCase() == artistLower) ||
+            artistTracks.any((t) => t.ownerUid == cloudUser.uid));
 
     return Scaffold(
       backgroundColor: bg,
@@ -236,11 +247,12 @@ class ArtistProfileScreen extends StatelessWidget {
         elevation: 0,
         title: Text(artist, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         actions: [
-          IconButton(
-            tooltip: 'Profili Düzenle',
-            onPressed: () => _openEditSheet(context, activeBio, avatarDataUrl),
-            icon: Icon(Icons.edit_outlined, size: 19, color: muted),
-          ),
+          if (canEdit)
+            IconButton(
+              tooltip: 'Profili Düzenle',
+              onPressed: () => _openEditSheet(context, activeBio, avatarDataUrl),
+              icon: Icon(Icons.edit_outlined, size: 19, color: muted),
+            ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
@@ -342,12 +354,13 @@ class ArtistProfileScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: () => _openEditSheet(context, activeBio, avatarDataUrl),
-                      icon: Icon(Icons.edit_outlined, size: 15, color: muted),
-                      label: Text('Düzenle', style: TextStyle(fontSize: 12, color: fg)),
-                      style: OutlinedButton.styleFrom(side: BorderSide(color: border)),
-                    ),
+                    if (canEdit)
+                      OutlinedButton.icon(
+                        onPressed: () => _openEditSheet(context, activeBio, avatarDataUrl),
+                        icon: Icon(Icons.edit_outlined, size: 15, color: muted),
+                        label: Text('Düzenle', style: TextStyle(fontSize: 12, color: fg)),
+                        style: OutlinedButton.styleFrom(side: BorderSide(color: border)),
+                      ),
                   ],
                 ),
               ],

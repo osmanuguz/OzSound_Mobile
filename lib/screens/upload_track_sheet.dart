@@ -88,6 +88,7 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
       comments: const [],
       createdAt: DateTime.now().toIso8601String().substring(0, 10),
       isUserUploaded: true,
+      ownerUid: context.read<CloudSyncService>().user?.uid,
     );
 
     final cloud = context.read<CloudSyncService>();

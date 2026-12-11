@@ -10,6 +10,7 @@ import 'artist_profile_screen.dart';
 import 'now_playing_sheet.dart';
 import 'story_share_sheet.dart';
 import 'upload_track_sheet.dart';
+import 'user_profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -352,23 +353,57 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
-          // Google Girişi / Bulut Durumu
+          // Google Girişi / Profilim
           if (cloud.user != null)
             Row(
               children: [
-                Icon(
-                  Icons.cloud_done_outlined,
-                  size: 16,
-                  color: cloud.status == CloudSyncStatus.syncing
-                      ? const Color(0xFFFF5500)
-                      : cloud.status == CloudSyncStatus.error
-                          ? Colors.redAccent
-                          : const Color(0xFF10B981),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  cloud.user!.displayName?.split(' ').first ?? 'Hesap',
-                  style: TextStyle(fontSize: 12, color: muted),
+                InkWell(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const UserProfileScreen(),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Row(
+                      children: [
+                        Builder(
+                          builder: (_) {
+                            final avatar = decodeDataUrlImage(
+                              music.myProfile['avatarDataUrl'] ?? cloud.user!.photoURL,
+                            );
+                            if (avatar != null) {
+                              return CircleAvatar(
+                                radius: 10,
+                                backgroundImage: avatar,
+                              );
+                            }
+                            return Icon(
+                              Icons.cloud_done_outlined,
+                              size: 16,
+                              color: cloud.status == CloudSyncStatus.syncing
+                                  ? const Color(0xFFFF5500)
+                                  : cloud.status == CloudSyncStatus.error
+                                      ? Colors.redAccent
+                                      : const Color(0xFF10B981),
+                            );
+                          },
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          ((music.myProfile['displayName'] ?? '').trim().isNotEmpty
+                                  ? music.myProfile['displayName']!
+                                  : (cloud.user!.displayName ?? 'Hesap'))
+                              .split(' ')
+                              .first,
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 IconButton(
                   tooltip: 'Çıkış Yap',
