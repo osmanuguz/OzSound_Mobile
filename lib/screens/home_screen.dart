@@ -22,6 +22,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tabIndex = 0;
+  int _seenNotifCount = 0;
   final _playlistCtrl = TextEditingController();
 
   @override
@@ -54,6 +55,107 @@ class _HomeScreenState extends State<HomeScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => EditTrackSheet(track: track),
+    );
+  }
+
+  void _openNotificationsSheet(MusicProvider music) {
+    final items = <({Track track, TrackComment comment})>[];
+    for (final t in music.tracks) {
+      for (final c in t.comments) {
+        items.add((track: t, comment: c));
+      }
+    }
+    setState(() => _seenNotifCount = items.length);
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final dark = music.darkMode;
+        final bg = dark ? const Color(0xFF121212) : Colors.white;
+        final border = dark ? const Color(0xFF262626) : const Color(0xFFE5E5E5);
+        final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
+        final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
+        return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.65,
+          ),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+            border: Border(top: BorderSide(color: border)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Bildirimler',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
+                  ),
+                  Text('${items.length} etkinlik', style: TextStyle(fontSize: 12, color: muted)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (items.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text('Henüz yeni bildirim yok.', style: TextStyle(fontSize: 13, color: muted)),
+                )
+              else
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: items.take(15).length,
+                    separatorBuilder: (_, __) => Divider(color: border, height: 12),
+                    itemBuilder: (_, i) {
+                      final entry = items[i];
+                      return InkWell(
+                        onTap: () {
+                          Navigator.of(ctx).pop();
+                          _openTrackDetails(entry.track);
+                        },
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  entry.comment.author,
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+                                ),
+                                Text(
+                                  entry.comment.createdAt,
+                                  style: TextStyle(fontSize: 10, color: muted),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              entry.track.title,
+                              style: const TextStyle(fontSize: 11, color: Color(0xFFFF5500)),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              entry.comment.text,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: muted),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -504,6 +606,29 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Parça Yükle',
             onPressed: _openUploadSheet,
             icon: const Icon(Icons.upload_rounded, size: 20, color: Color(0xFFFF5500)),
+          ),
+          IconButton(
+            tooltip: 'Bildirimler',
+            onPressed: () => _openNotificationsSheet(music),
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(Icons.notifications_none_rounded, size: 20, color: muted),
+                if (music.tracks.fold<int>(0, (s, t) => s + t.comments.length) > _seenNotifCount)
+                  Positioned(
+                    right: -1,
+                    top: -1,
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFF5500),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           IconButton(
             tooltip: 'Ayarlar',
