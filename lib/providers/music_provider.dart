@@ -384,6 +384,9 @@ class MusicProvider extends ChangeNotifier {
   void updateMyProfile({
     String? displayName,
     String? bio,
+    String? instagram,
+    String? youtube,
+    String? website,
     String? avatarDataUrl,
     String? ownerUid,
     bool removeAvatar = false,
@@ -391,6 +394,9 @@ class MusicProvider extends ChangeNotifier {
     final next = Map<String, String>.from(_myProfile);
     if (displayName != null) next['displayName'] = displayName.trim();
     if (bio != null) next['bio'] = bio.trim();
+    if (instagram != null) next['instagram'] = instagram.trim();
+    if (youtube != null) next['youtube'] = youtube.trim();
+    if (website != null) next['website'] = website.trim();
     if (removeAvatar) {
       next.remove('avatarDataUrl');
     } else if (avatarDataUrl != null) {
@@ -401,6 +407,9 @@ class MusicProvider extends ChangeNotifier {
     if (artistKey.isNotEmpty) {
       final prevArtist = Map<String, String>.from(_artistProfiles[artistKey] ?? {});
       prevArtist['bio'] = next['bio'] ?? '';
+      if ((next['instagram'] ?? '').isNotEmpty) prevArtist['instagram'] = next['instagram']!;
+      if ((next['youtube'] ?? '').isNotEmpty) prevArtist['youtube'] = next['youtube']!;
+      if ((next['website'] ?? '').isNotEmpty) prevArtist['website'] = next['website']!;
       if (ownerUid != null && ownerUid.isNotEmpty) prevArtist['ownerUid'] = ownerUid;
       if (removeAvatar) {
         prevArtist.remove('avatarDataUrl');

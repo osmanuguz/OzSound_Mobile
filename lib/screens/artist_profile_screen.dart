@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/music_models.dart';
@@ -315,6 +316,23 @@ class ArtistProfileScreen extends StatelessWidget {
                   activeBio,
                   style: TextStyle(fontSize: 13, height: 1.5, color: muted),
                 ),
+                if ((custom?['instagram'] ?? '').isNotEmpty ||
+                    (custom?['youtube'] ?? '').isNotEmpty ||
+                    (custom?['website'] ?? '').isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if ((custom?['instagram'] ?? '').isNotEmpty)
+                        _socialChip(context, 'Instagram', custom!['instagram']!, border, fg),
+                      if ((custom?['youtube'] ?? '').isNotEmpty)
+                        _socialChip(context, 'YouTube', custom!['youtube']!, border, fg),
+                      if ((custom?['website'] ?? '').isNotEmpty)
+                        _socialChip(context, 'Web', custom!['website']!, border, fg),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -416,6 +434,34 @@ class ArtistProfileScreen extends StatelessWidget {
             );
           }),
         ],
+      ),
+    );
+  }
+
+  Widget _socialChip(
+    BuildContext context,
+    String label,
+    String value,
+    Color border,
+    Color fg,
+  ) {
+    return OutlinedButton.icon(
+      onPressed: () {
+        Clipboard.setData(ClipboardData(text: value));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$label bağlantısı kopyalandı: $value'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      },
+      icon: const Icon(Icons.open_in_new_rounded, size: 13),
+      label: Text(label, style: TextStyle(fontSize: 11, color: fg)),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: fg,
+        side: BorderSide(color: border),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        minimumSize: Size.zero,
       ),
     );
   }

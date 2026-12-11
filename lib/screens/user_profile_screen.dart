@@ -19,6 +19,9 @@ class UserProfileScreen extends StatefulWidget {
 class _UserProfileScreenState extends State<UserProfileScreen> {
   late TextEditingController _nameCtrl;
   late TextEditingController _bioCtrl;
+  late TextEditingController _igCtrl;
+  late TextEditingController _ytCtrl;
+  late TextEditingController _webCtrl;
   String? _draftAvatar;
   bool _removeAvatar = false;
 
@@ -32,6 +35,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         : (user?.displayName ?? 'Sanatçı');
     _nameCtrl = TextEditingController(text: currentName);
     _bioCtrl = TextEditingController(text: music.myProfile['bio'] ?? '');
+    _igCtrl = TextEditingController(text: music.myProfile['instagram'] ?? '');
+    _ytCtrl = TextEditingController(text: music.myProfile['youtube'] ?? '');
+    _webCtrl = TextEditingController(text: music.myProfile['website'] ?? '');
     _draftAvatar = music.myProfile['avatarDataUrl'] ?? user?.photoURL;
   }
 
@@ -39,6 +45,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _bioCtrl.dispose();
+    _igCtrl.dispose();
+    _ytCtrl.dispose();
+    _webCtrl.dispose();
     super.dispose();
   }
 
@@ -66,6 +75,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     context.read<MusicProvider>().updateMyProfile(
           displayName: _nameCtrl.text,
           bio: _bioCtrl.text,
+          instagram: _igCtrl.text,
+          youtube: _ytCtrl.text,
+          website: _webCtrl.text,
           avatarDataUrl: _draftAvatar,
           ownerUid: user?.uid,
           removeAvatar: _removeAvatar,
@@ -221,6 +233,51 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               decoration: InputDecoration(
                 labelText: 'Biyografi',
                 labelStyle: TextStyle(color: muted, fontSize: 13),
+                filled: true,
+                fillColor: surface,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Color(0xFFFF5500)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _igCtrl,
+              style: TextStyle(fontSize: 13, color: fg),
+              decoration: InputDecoration(
+                labelText: 'Instagram (@kullanici)',
+                labelStyle: TextStyle(color: muted, fontSize: 12),
+                filled: true,
+                fillColor: surface,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Color(0xFFFF5500)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _ytCtrl,
+              style: TextStyle(fontSize: 13, color: fg),
+              decoration: InputDecoration(
+                labelText: 'YouTube Kanalı',
+                labelStyle: TextStyle(color: muted, fontSize: 12),
+                filled: true,
+                fillColor: surface,
+                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                focusedBorder: const OutlineInputBorder(
+                  borderSide: BorderSide(color: Color(0xFFFF5500)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _webCtrl,
+              style: TextStyle(fontSize: 13, color: fg),
+              decoration: InputDecoration(
+                labelText: 'Web Sitesi',
+                labelStyle: TextStyle(color: muted, fontSize: 12),
                 filled: true,
                 fillColor: surface,
                 enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
