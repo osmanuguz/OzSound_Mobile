@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/music_models.dart';
@@ -16,6 +17,7 @@ import 'now_playing_sheet.dart';
 import 'story_share_sheet.dart';
 import 'upload_track_sheet.dart';
 import 'user_profile_screen.dart';
+import 'welcome_intro_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -28,6 +30,47 @@ class _HomeScreenState extends State<HomeScreen> {
   int _tabIndex = 0;
   int _seenNotifCount = 0;
   final _playlistCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeShowWelcomeIntro();
+    });
+  }
+
+  Future<void> _maybeShowWelcomeIntro() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final seen = prefs.getBool('ozsound_intro_seen_v1') ?? false;
+      if (!seen && mounted) {
+        _openWelcomeIntro(markSeen: true);
+      }
+    } catch (_) {
+      // Test veya ortam kısıtında sessizce geç
+    }
+  }
+
+  void _openWelcomeIntro({bool markSeen = false}) {
+    final dark = context.read<MusicProvider>().darkMode;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (ctx) => WelcomeIntroScreen(
+          darkMode: dark,
+          onFinish: () async {
+            if (markSeen) {
+              try {
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setBool('ozsound_intro_seen_v1', true);
+              } catch (_) {}
+            }
+            if (ctx.mounted) Navigator.of(ctx).pop();
+          },
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -681,6 +724,11 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: Icon(Icons.login_rounded, size: 16, color: muted),
               label: Text('Giriş', style: TextStyle(fontSize: 12, color: fg)),
             ),
+          IconButton(
+            tooltip: 'OzSound Tanıtım',
+            onPressed: () => _openWelcomeIntro(markSeen: true),
+            icon: Icon(Icons.help_outline_rounded, size: 19, color: muted),
+          ),
           IconButton(
             tooltip: 'Canlı Dinleme Odası',
             onPressed: () {
