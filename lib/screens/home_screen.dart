@@ -904,6 +904,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (!music.onlyFollowing) music.toggleOnlyFollowing();
               },
             ),
+            if (music.selectedTag != null) ...[
+              const SizedBox(width: 8),
+              InputChip(
+                label: Text('#${music.selectedTag}', style: const TextStyle(fontSize: 11, color: Colors.white)),
+                backgroundColor: const Color(0xFFFF5500),
+                deleteIconColor: Colors.white,
+                onDeleted: () => music.setSelectedTag(null),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 10),
@@ -1076,10 +1085,33 @@ class _HomeScreenState extends State<HomeScreen> {
                               );
                             },
                             child: Text(
-                              '${track.artist} · ${track.genre}',
+                              '${track.artist} · ${track.genre}${track.album != null ? ' · ${track.album}' : ''}',
                               style: TextStyle(fontSize: 12, color: muted),
                             ),
                           ),
+                          if (track.tags.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Wrap(
+                                spacing: 6,
+                                children: track.tags
+                                    .map(
+                                      (tg) => InkWell(
+                                        onTap: () => music.setSelectedTag(tg),
+                                        child: Text(
+                                          '#$tg',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: music.selectedTag == tg
+                                                ? const Color(0xFFFF5500)
+                                                : muted,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                              ),
+                            ),
                         ],
                       ),
                     ),

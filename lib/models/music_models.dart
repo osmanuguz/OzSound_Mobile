@@ -122,6 +122,8 @@ class Track {
     this.isUserUploaded = false,
     this.hasCloudAudio = false,
     this.ownerUid,
+    this.album,
+    this.tags = const [],
   });
 
   final String id;
@@ -143,6 +145,8 @@ class Track {
   final bool isUserUploaded;
   final bool hasCloudAudio;
   final String? ownerUid;
+  final String? album;
+  final List<String> tags;
 
   Track copyWith({
     String? title,
@@ -152,6 +156,8 @@ class Track {
     bool clearCover = false,
     String? description,
     String? lyrics,
+    String? album,
+    List<String>? tags,
     int? plays,
     int? likes,
     bool? likedByMe,
@@ -178,6 +184,8 @@ class Track {
       isUserUploaded: isUserUploaded,
       hasCloudAudio: hasCloudAudio,
       ownerUid: ownerUid,
+      album: album ?? this.album,
+      tags: tags ?? this.tags,
     );
   }
 
@@ -201,6 +209,8 @@ class Track {
         'isUserUploaded': isUserUploaded,
         'hasCloudAudio': hasCloudAudio,
         'ownerUid': ownerUid,
+        'album': album,
+        'tags': tags,
       };
 
   factory Track.fromJson(Map<String, dynamic> json) => Track(
@@ -229,6 +239,8 @@ class Track {
         isUserUploaded: json['isUserUploaded'] == true,
         hasCloudAudio: json['hasCloudAudio'] == true,
         ownerUid: json['ownerUid']?.toString(),
+        album: json['album']?.toString(),
+        tags: (json['tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
       );
 }
 

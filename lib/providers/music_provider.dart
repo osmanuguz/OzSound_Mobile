@@ -23,6 +23,8 @@ final List<Track> kInitialTracks = [
     plays: 3420,
     likes: 618,
     assetPath: 'assets/audio/gece_surusu.mp3',
+    album: 'Gece Kayıtları EP',
+    tags: const ['gece', 'atmos', 'enstrümantal'],
     description:
         'Telif haksız (Royalty-Free) tam kaliteli MP3 ses testi — 3D Atmos ve Bas modlarıyla deneyin.',
     waveform: generateWaveform('gece-surusu-hd'),
@@ -46,6 +48,8 @@ final List<Track> kInitialTracks = [
     plays: 2910,
     likes: 504,
     assetPath: 'assets/audio/sehir_ritmi.mp3',
+    album: 'Gece Kayıtları EP',
+    tags: const ['lofi', 'odak', 'beat'],
     description:
         'Telif haksız (Royalty-Free) ritmik enstrümantal parça — 0.85x Slowed moduyla harika gider.',
     waveform: generateWaveform('sehir-ritmi-hd'),
@@ -61,6 +65,8 @@ final List<Track> kInitialTracks = [
     plays: 2540,
     likes: 432,
     assetPath: 'assets/audio/elektronik_ufuk.mp3',
+    album: 'Elektronik Seçkiler',
+    tags: const ['elektronik', 'canlı', 'enerjik'],
     description:
         'Telif haksız (Royalty-Free) yüksek dinamikli elektronik parça — Konser modu testi için ideal.',
     waveform: generateWaveform('elektronik-ufuk-hd'),
@@ -203,6 +209,7 @@ class MusicProvider extends ChangeNotifier {
   String _searchQuery = '';
   String _sortBy = 'recent'; // recent | plays | likes
   bool _onlyFollowing = false;
+  String? _selectedTag;
   String? _selectedArtist;
 
   VoidCallback? onCloudRelevantStateChanged;
@@ -253,6 +260,7 @@ class MusicProvider extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   String get sortBy => _sortBy;
   bool get onlyFollowing => _onlyFollowing;
+  String? get selectedTag => _selectedTag;
   String? get selectedArtist => _selectedArtist;
 
   Track? get activeTrack {
@@ -277,6 +285,7 @@ class MusicProvider extends ChangeNotifier {
     final q = _searchQuery.trim().toLowerCase();
     final list = _tracks.where((t) {
       if (_onlyFollowing && !_followedArtists.contains(t.artist)) return false;
+      if (_selectedTag != null && !t.tags.contains(_selectedTag)) return false;
       if (_selectedArtist != null && t.artist != _selectedArtist) return false;
       if (_selectedGenre != 'Tümü' && t.genre != _selectedGenre) return false;
       if (q.isNotEmpty &&
@@ -570,6 +579,11 @@ class MusicProvider extends ChangeNotifier {
 
   void toggleOnlyFollowing() {
     _onlyFollowing = !_onlyFollowing;
+    notifyListeners();
+  }
+
+  void setSelectedTag(String? tag) {
+    _selectedTag = _selectedTag == tag ? null : tag;
     notifyListeners();
   }
 

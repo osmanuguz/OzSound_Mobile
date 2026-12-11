@@ -219,6 +219,18 @@ class ArtistProfileScreen extends StatelessWidget {
       ..sort((a, b) => b.plays.compareTo(a.plays));
     final totalPlays = artistTracks.fold<int>(0, (s, t) => s + t.plays);
     final totalLikes = artistTracks.fold<int>(0, (s, t) => s + t.likes);
+    final totalComments = artistTracks.fold<int>(0, (s, t) => s + t.comments.length);
+    final badges = <String>[
+      if (artistTracks.isNotEmpty) 'İlk Yayın',
+      if (totalPlays >= 2000) 'Haftanın Trendi',
+      if (totalLikes >= 350 || totalComments >= 2) 'Topluluk Favorisi',
+    ];
+    final albums = <String, List<Track>>{};
+    for (final t in artistTracks) {
+      if (t.album != null && t.album!.trim().isNotEmpty) {
+        albums.putIfAbsent(t.album!.trim(), () => []).add(t);
+      }
+    }
     final isFollowed = music.followedArtists.contains(artist);
     final defaultProfile = kArtistProfiles[artist] ??
         (
@@ -320,6 +332,35 @@ class ArtistProfileScreen extends StatelessWidget {
                             'Bağımsız Sanatçı · $followers takipçi',
                             style: TextStyle(fontSize: 12, color: muted),
                           ),
+                          if (badges.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: badges
+                                  .map(
+                                    (b) => Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFF5500).withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        b,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFFFF5500),
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -398,6 +439,34 @@ class ArtistProfileScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (albums.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Text(
+              'ALBÜMLER & EP’LER',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.8,
+                color: muted,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: albums.entries.map((e) {
+                return OutlinedButton.icon(
+                  onPressed: () => music.playTrack(e.value.first.id),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 15, color: Color(0xFFFF5500)),
+                  label: Text(
+                    '${e.key} (${e.value.length})',
+                    style: TextStyle(fontSize: 12, color: fg),
+                  ),
+                  style: OutlinedButton.styleFrom(side: BorderSide(color: border)),
+                );
+              }).toList(),
+            ),
+          ],
           const SizedBox(height: 18),
           Text(
             'POPÜLER PARÇALAR',
