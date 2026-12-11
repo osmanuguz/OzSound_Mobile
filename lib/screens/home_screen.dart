@@ -332,12 +332,13 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         title: Row(
           children: [
-            Container(
-              width: 9,
-              height: 9,
-              decoration: const BoxDecoration(
-                color: Color(0xFFFF5500),
-                shape: BoxShape.circle,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.asset(
+                'assets/images/ozsound_icon.png',
+                width: 24,
+                height: 24,
+                fit: BoxFit.cover,
               ),
             ),
             const SizedBox(width: 8),
