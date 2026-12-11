@@ -187,6 +187,7 @@ class MusicProvider extends ChangeNotifier {
   bool _shuffle = false;
   bool _repeatOne = false;
   bool _darkMode = true;
+  bool _crossfadeEnabled = true;
   double _playbackRate = 1.0;
   SpatialMode _spatialMode = SpatialMode.standard;
   int? _sleepMinutesLeft;
@@ -222,6 +223,7 @@ class MusicProvider extends ChangeNotifier {
   bool get shuffle => _shuffle;
   bool get repeatOne => _repeatOne;
   bool get darkMode => _darkMode;
+  bool get crossfadeEnabled => _crossfadeEnabled;
   double get playbackRate => _playbackRate;
   SpatialMode get spatialMode => _spatialMode;
   int? get sleepMinutesLeft => _sleepMinutesLeft;
@@ -295,6 +297,9 @@ class MusicProvider extends ChangeNotifier {
       if (raw == null) return;
       final map = jsonDecode(raw) as Map<String, dynamic>;
       if (map['darkMode'] is bool) _darkMode = map['darkMode'] as bool;
+      if (map['crossfadeEnabled'] is bool) {
+        _crossfadeEnabled = map['crossfadeEnabled'] as bool;
+      }
       if (map['followedArtists'] is List) {
         _followedArtists =
             (map['followedArtists'] as List).map((e) => e.toString()).toList();
@@ -349,6 +354,7 @@ class MusicProvider extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final data = {
         'darkMode': _darkMode,
+        'crossfadeEnabled': _crossfadeEnabled,
         'likedTrackIds': likedTrackIds,
         'followedArtists': _followedArtists,
         'recentlyPlayedIds': _recentlyPlayedIds,
@@ -474,6 +480,12 @@ class MusicProvider extends ChangeNotifier {
 
   void toggleDarkMode() {
     _darkMode = !_darkMode;
+    _saveLocalState(notifyCloud: false);
+    notifyListeners();
+  }
+
+  void toggleCrossfade() {
+    _crossfadeEnabled = !_crossfadeEnabled;
     _saveLocalState(notifyCloud: false);
     notifyListeners();
   }
@@ -617,7 +629,18 @@ class MusicProvider extends ChangeNotifier {
         _duration = loadedDur;
       }
       await _player!.setSpeed(_playbackRate);
-      await _player!.play();
+      if (_crossfadeEnabled) {
+        await _player!.setVolume(0.08);
+        await _player!.play();
+        for (var step = 1; step <= 8; step++) {
+          await Future<void>.delayed(const Duration(milliseconds: 65));
+          if (!_isPlaying) break;
+          await _player?.setVolume((step / 8.0).clamp(0.1, 1.0));
+        }
+      } else {
+        await _player!.setVolume(1.0);
+        await _player!.play();
+      }
       notifyListeners();
     } catch (e) {
       debugPrint('OzSound ses çalma hatası: $e');

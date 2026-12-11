@@ -57,6 +57,68 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openSettingsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Consumer<MusicProvider>(
+        builder: (context, music, _) {
+          final dark = music.darkMode;
+          final bg = dark ? const Color(0xFF121212) : Colors.white;
+          final border = dark ? const Color(0xFF262626) : const Color(0xFFE5E5E5);
+          final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
+          final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
+          return Container(
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              border: Border(top: BorderSide(color: border)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Oynatıcı Ayarları',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
+                ),
+                const SizedBox(height: 12),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Yumuşak Geçiş (Fade-In)', style: TextStyle(fontSize: 13, color: fg)),
+                  subtitle: Text(
+                    'Parça başlarken sesi yumuşakça yükseltir',
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
+                  value: music.crossfadeEnabled,
+                  activeThumbColor: const Color(0xFFFF5500),
+                  onChanged: (_) => music.toggleCrossfade(),
+                ),
+                const SizedBox(height: 8),
+                Text('Varsayılan Ses Profili', style: TextStyle(fontSize: 12, color: muted)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: SpatialMode.values.map((m) {
+                    final active = music.spatialMode == m;
+                    return ChoiceChip(
+                      label: Text(m.label),
+                      selected: active,
+                      selectedColor: const Color(0xFFFF5500),
+                      labelStyle: TextStyle(fontSize: 12, color: active ? Colors.white : fg),
+                      onSelected: (_) => music.setSpatialMode(m),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _confirmDeleteTrack(Track track) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -442,6 +504,11 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Parça Yükle',
             onPressed: _openUploadSheet,
             icon: const Icon(Icons.upload_rounded, size: 20, color: Color(0xFFFF5500)),
+          ),
+          IconButton(
+            tooltip: 'Ayarlar',
+            onPressed: _openSettingsSheet,
+            icon: Icon(Icons.tune_rounded, size: 19, color: muted),
           ),
           IconButton(
             tooltip: 'Tema',
