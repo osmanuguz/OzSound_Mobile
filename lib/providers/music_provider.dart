@@ -746,6 +746,31 @@ class MusicProvider extends ChangeNotifier {
     playTrack(track.id);
   }
 
+  void updateTrack(
+    String id, {
+    String? title,
+    String? artist,
+    String? genre,
+    String? description,
+    String? lyrics,
+    String? coverImageUrl,
+    bool clearCover = false,
+  }) {
+    _tracks = _tracks.map((t) {
+      if (t.id != id) return t;
+      return t.copyWith(
+        title: title?.trim().isNotEmpty == true ? title!.trim() : t.title,
+        artist: artist?.trim().isNotEmpty == true ? artist!.trim() : t.artist,
+        genre: genre ?? t.genre,
+        description: description ?? t.description,
+        lyrics: lyrics,
+        coverImageUrl: coverImageUrl,
+        clearCover: clearCover,
+      );
+    }).toList();
+    notifyListeners();
+  }
+
   void deleteTrack(String id) {
     _tracks = _tracks.where((t) => t.id != id).toList();
     if (_activeTrackId == id) {

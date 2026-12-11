@@ -145,6 +145,13 @@ class Track {
   final String? ownerUid;
 
   Track copyWith({
+    String? title,
+    String? artist,
+    String? genre,
+    String? coverImageUrl,
+    bool clearCover = false,
+    String? description,
+    String? lyrics,
     int? plays,
     int? likes,
     bool? likedByMe,
@@ -153,18 +160,18 @@ class Track {
   }) {
     return Track(
       id: id,
-      title: title,
-      artist: artist,
-      genre: genre,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      genre: genre ?? this.genre,
       durationSec: durationSec ?? this.durationSec,
       plays: plays ?? this.plays,
       likes: likes ?? this.likes,
       likedByMe: likedByMe ?? this.likedByMe,
       assetPath: assetPath,
       filePath: filePath,
-      coverImageUrl: coverImageUrl,
-      description: description,
-      lyrics: lyrics,
+      coverImageUrl: clearCover ? null : (coverImageUrl ?? this.coverImageUrl),
+      description: description ?? this.description,
+      lyrics: lyrics ?? this.lyrics,
       waveform: waveform,
       comments: comments ?? this.comments,
       createdAt: createdAt,

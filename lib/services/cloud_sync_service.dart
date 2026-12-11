@@ -411,6 +411,34 @@ class CloudSyncService extends ChangeNotifier {
     }
   }
 
+  Future<void> updateCommunityTrack(
+    String trackId, {
+    required String title,
+    required String artist,
+    required String genre,
+    required String description,
+    required String lyrics,
+    String? coverImageUrl,
+  }) async {
+    if (!_firebaseAvailable || _user == null) return;
+    try {
+      await FirebaseFirestore.instance.collection('community_tracks').doc(trackId).set(
+        {
+          'title': title,
+          'artist': artist,
+          'genre': genre,
+          'description': description,
+          'lyrics': lyrics,
+          'coverImageUrl': coverImageUrl ?? '',
+          'updatedAt': DateTime.now().toIso8601String(),
+        },
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      debugPrint('Topluluk parçası güncelleme hatası: $e');
+    }
+  }
+
   @override
   void dispose() {
     _debounceTimer?.cancel();

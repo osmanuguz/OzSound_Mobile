@@ -7,6 +7,7 @@ import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../widgets/waveform_bars.dart';
 import 'artist_profile_screen.dart';
+import 'edit_track_sheet.dart';
 import 'now_playing_sheet.dart';
 import 'story_share_sheet.dart';
 import 'upload_track_sheet.dart';
@@ -44,6 +45,15 @@ class _HomeScreenState extends State<HomeScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const UploadTrackSheet(),
+    );
+  }
+
+  void _openEditTrackSheet(Track track) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => EditTrackSheet(track: track),
     );
   }
 
@@ -838,7 +848,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     if (track.isUserUploaded) ...[
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 14),
+                      InkWell(
+                        onTap: () => _openEditTrackSheet(track),
+                        child: Icon(Icons.edit_outlined, size: 16, color: muted),
+                      ),
+                      const SizedBox(width: 14),
                       InkWell(
                         onTap: () => _confirmDeleteTrack(track),
                         child: Icon(Icons.delete_outline, size: 16, color: muted),
@@ -1140,9 +1155,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListTile(
                   title: Text(t.title, style: TextStyle(fontSize: 13, color: fg)),
                   subtitle: Text('${t.artist} · ${t.genre}', style: TextStyle(fontSize: 11, color: muted)),
-                  trailing: IconButton(
-                    icon: Icon(Icons.delete_outline, color: muted),
-                    onPressed: () => _confirmDeleteTrack(t),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: Icon(Icons.edit_outlined, size: 18, color: muted),
+                        onPressed: () => _openEditTrackSheet(t),
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.delete_outline, size: 19, color: muted),
+                        onPressed: () => _confirmDeleteTrack(t),
+                      ),
+                    ],
                   ),
                   onTap: () => music.playTrack(t.id),
                 ),
