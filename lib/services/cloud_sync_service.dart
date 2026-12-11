@@ -453,6 +453,46 @@ class CloudSyncService extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Stream<List<Map<String, dynamic>>> streamCollabPosts() {
+    if (!_firebaseAvailable) return const Stream.empty();
+    return FirebaseFirestore.instance
+        .collection('collab_posts')
+        .orderBy('createdAtMs', descending: true)
+        .limit(40)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map((d) => <String, dynamic>{'id': d.id, ...d.data()})
+            .toList());
+  }
+
+  Future<void> createCollabPost({
+    required String title,
+    required String role,
+    required String genre,
+    required String description,
+    required String contact,
+    required String authorName,
+  }) async {
+    if (!_firebaseAvailable || _user == null) return;
+    final id = 'collab-${DateTime.now().millisecondsSinceEpoch}';
+    await FirebaseFirestore.instance.collection('collab_posts').doc(id).set({
+      'title': title.trim(),
+      'role': role,
+      'genre': genre,
+      'description': description.trim(),
+      'contact': contact.trim(),
+      'authorName': authorName.trim().isEmpty ? 'Bağımsız Sanatçı' : authorName.trim(),
+      'uid': _user!.uid,
+      'createdAt': DateTime.now().toIso8601String().substring(0, 10),
+      'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
+  Future<void> deleteCollabPost(String postId) async {
+    if (!_firebaseAvailable || _user == null) return;
+    await FirebaseFirestore.instance.collection('collab_posts').doc(postId).delete();
+  }
+
   @override
   void dispose() {
     _debounceTimer?.cancel();

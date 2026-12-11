@@ -9,6 +9,7 @@ import '../services/cloud_sync_service.dart';
 import '../widgets/qr_share_sheet.dart';
 import '../widgets/waveform_bars.dart';
 import 'artist_profile_screen.dart';
+import 'collab_board_screen.dart';
 import 'edit_track_sheet.dart';
 import 'now_playing_sheet.dart';
 import 'story_share_sheet.dart';
@@ -679,6 +680,15 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: Icon(Icons.login_rounded, size: 16, color: muted),
               label: Text('Giriş', style: TextStyle(fontSize: 12, color: fg)),
             ),
+          IconButton(
+            tooltip: 'İş Birliği (Collab)',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const CollabBoardScreen()),
+              );
+            },
+            icon: Icon(Icons.handshake_outlined, size: 19, color: muted),
+          ),
           IconButton(
             tooltip: 'Parça Yükle',
             onPressed: _openUploadSheet,
