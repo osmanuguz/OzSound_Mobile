@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
+import '../widgets/qr_share_sheet.dart';
 
 const Map<String, ({String bio, int baseFollowers})> kArtistProfiles = {
   'SoundHelix (Telifsiz)': (
@@ -248,6 +249,19 @@ class ArtistProfileScreen extends StatelessWidget {
         elevation: 0,
         title: Text(artist, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         actions: [
+          IconButton(
+            tooltip: 'QR ile Paylaş',
+            onPressed: () {
+              showQrShareSheet(
+                context,
+                title: artist,
+                subtitle: 'OzSound Sanatçı Profili',
+                url: 'https://osmanuguz.github.io/OzSound/?artist=${Uri.encodeComponent(artist)}',
+                darkMode: dark,
+              );
+            },
+            icon: Icon(Icons.qr_code_2_rounded, size: 19, color: muted),
+          ),
           if (canEdit)
             IconButton(
               tooltip: 'Profili Düzenle',

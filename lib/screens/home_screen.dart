@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
+import '../widgets/qr_share_sheet.dart';
 import '../widgets/waveform_bars.dart';
 import 'artist_profile_screen.dart';
 import 'edit_track_sheet.dart';
@@ -1093,6 +1094,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             ? const Color(0xFFFF5500)
                             : muted,
                       ),
+                    ),
+                    const SizedBox(width: 14),
+                    InkWell(
+                      onTap: () {
+                        showQrShareSheet(
+                          context,
+                          title: track.title,
+                          subtitle: track.artist,
+                          url: 'https://osmanuguz.github.io/OzSound/?track=${Uri.encodeComponent(track.id)}',
+                          darkMode: dark,
+                        );
+                      },
+                      child: Icon(Icons.qr_code_2_rounded, size: 16, color: muted),
                     ),
                     const SizedBox(width: 16),
                     InkWell(
