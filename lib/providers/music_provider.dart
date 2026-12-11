@@ -520,10 +520,39 @@ class MusicProvider extends ChangeNotifier {
 
   void mergeCommunityTracks(List<Track> communityTracks) {
     if (communityTracks.isEmpty) return;
+    final byId = {for (final ct in communityTracks) ct.id: ct};
     final existingIds = _tracks.map((t) => t.id).toSet();
+
+    // Mevcut şarkıları buluttan gelen güncel söz, kapak, albüm, etiket ve dinlenme sayısıyla güncelle
+    final updatedExisting = _tracks.map((local) {
+      final cloud = byId[local.id];
+      if (cloud == null) return local;
+      return local.copyWith(
+        title: cloud.title.isNotEmpty ? cloud.title : local.title,
+        artist: cloud.artist.isNotEmpty ? cloud.artist : local.artist,
+        genre: cloud.genre.isNotEmpty ? cloud.genre : local.genre,
+        description: cloud.description.isNotEmpty ? cloud.description : local.description,
+        lyrics: cloud.lyrics ?? local.lyrics,
+        coverImageUrl: (cloud.coverImageUrl != null && cloud.coverImageUrl!.isNotEmpty)
+            ? cloud.coverImageUrl
+            : local.coverImageUrl,
+        album: (cloud.album != null && cloud.album!.isNotEmpty) ? cloud.album : local.album,
+        tags: cloud.tags.isNotEmpty ? cloud.tags : local.tags,
+        durationSec: cloud.durationSec > 0 ? cloud.durationSec : local.durationSec,
+        plays: cloud.plays > local.plays ? cloud.plays : local.plays,
+      );
+    }).toList();
+
     final fresh = communityTracks.where((t) => !existingIds.contains(t.id)).toList();
-    if (fresh.isEmpty) return;
-    _tracks = [...fresh, ..._tracks];
+    _tracks = [...fresh, ...updatedExisting];
+    notifyListeners();
+  }
+
+  void updateTrackLyrics(String trackId, String lyrics) {
+    _tracks = _tracks
+        .map((t) => t.id == trackId ? t.copyWith(lyrics: lyrics) : t)
+        .toList();
+    _saveLocalState(notifyCloud: false);
     notifyListeners();
   }
 

@@ -43,6 +43,9 @@ class CloudSyncService extends ChangeNotifier {
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _docSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _commentsSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _tracksSub;
+  final Set<String> _cloudTrackIds = {};
+  final Set<String> _backfilledTrackIds = {};
+  bool _cloudTracksLoaded = false;
   Timer? _debounceTimer;
   Timer? _readyTimer;
 
@@ -65,6 +68,7 @@ class CloudSyncService extends ChangeNotifier {
           _status = CloudSyncStatus.idle;
         } else {
           _subscribeUserDoc(u.uid);
+          _backfillLocalUploadedTracks();
         }
         notifyListeners();
       });
@@ -273,9 +277,13 @@ class CloudSyncService extends ChangeNotifier {
             plays: (d['plays'] as num?)?.toInt() ?? 1,
             likes: (d['likes'] as num?)?.toInt() ?? 0,
             assetPath: 'assets/audio/gece_surusu.mp3',
-            coverImageUrl: d['coverImageUrl']?.toString(),
+            coverImageUrl: (d['coverImageUrl']?.toString().isNotEmpty ?? false)
+                ? d['coverImageUrl'].toString()
+                : null,
             description: d['description']?.toString() ?? 'Topluluk yayını',
             lyrics: d['lyrics']?.toString(),
+            album: (d['album']?.toString().isNotEmpty ?? false) ? d['album'].toString() : null,
+            tags: (d['tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
             waveform: (rawWave != null && rawWave.isNotEmpty) ? rawWave : generateWaveform(doc.id),
             comments: const [],
             createdAt: d['createdAt']?.toString() ?? '2026-12-10',
@@ -284,7 +292,12 @@ class CloudSyncService extends ChangeNotifier {
             ownerUid: d['uid']?.toString(),
           );
         }).toList();
+        _cloudTrackIds
+          ..clear()
+          ..addAll(list.map((t) => t.id));
+        _cloudTracksLoaded = true;
         _music.mergeCommunityTracks(list);
+        _backfillLocalUploadedTracks();
       },
       onError: (Object err) => debugPrint('Topluluk parçaları uyarısı: $err'),
     );
@@ -359,6 +372,8 @@ class CloudSyncService extends ChangeNotifier {
         'chunkCount': chunkCount,
         'coverImageUrl': track.coverImageUrl ?? '',
         'lyrics': track.lyrics ?? '',
+        'album': track.album ?? '',
+        'tags': track.tags,
         'description': track.description,
         'waveform': track.waveform,
         'uid': _user!.uid,
@@ -441,6 +456,35 @@ class CloudSyncService extends ChangeNotifier {
       );
     } catch (e) {
       debugPrint('Topluluk parçası güncelleme hatası: $e');
+    }
+  }
+
+  Future<void> _backfillLocalUploadedTracks() async {
+    if (!_firebaseAvailable || _user == null || !_cloudTracksLoaded) return;
+    final missing = _music.tracks
+        .where((t) =>
+            t.isUserUploaded &&
+            !_cloudTrackIds.contains(t.id) &&
+            !_backfilledTrackIds.contains(t.id))
+        .toList();
+    for (final track in missing) {
+      _backfilledTrackIds.add(track.id);
+      await publishCommunityTrack(track);
+    }
+  }
+
+  Future<void> updateCommunityTrackLyrics(String trackId, String lyrics) async {
+    if (!_firebaseAvailable || _user == null) return;
+    try {
+      await FirebaseFirestore.instance.collection('community_tracks').doc(trackId).set(
+        {
+          'lyrics': lyrics,
+          'updatedAt': DateTime.now().toIso8601String(),
+        },
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      debugPrint('Şarkı sözü bulut güncelleme hatası: $e');
     }
   }
 

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
+import '../services/cloud_sync_service.dart';
 import '../widgets/waveform_bars.dart';
 import 'car_mode_screen.dart';
 import 'story_share_sheet.dart';
@@ -12,6 +13,13 @@ class _TimedLyricLine {
   const _TimedLyricLine(this.timeSec, this.text);
   final int timeSec;
   final String text;
+}
+
+String _formatLrcTag(int sec) {
+  final s = sec < 0 ? 0 : sec;
+  final mm = (s ~/ 60).toString().padLeft(2, '0');
+  final ss = (s % 60).toString().padLeft(2, '0');
+  return '[$mm:$ss]';
 }
 
 List<_TimedLyricLine> _parseTimedLyrics(String? raw, int durationSec) {
@@ -42,15 +50,22 @@ List<_TimedLyricLine> _parseTimedLyrics(String? raw, int durationSec) {
     return result;
   }
 
-  final safeDur = durationSec > rawLines.length * 4 ? durationSec : rawLines.length * 4;
-  final step = (safeDur / rawLines.length).floor().clamp(2, 60);
-  return [
-    for (var i = 0; i < rawLines.length; i++)
-      _TimedLyricLine(
-        (i * step).clamp(0, durationSec > 0 ? durationSec - 1 : i * step),
-        rawLines[i],
-      ),
-  ];
+  // Intro/outro payı + satır uzunluğu ağırlıklı akıllı dağılım
+  final totalDur = durationSec > rawLines.length * 3 ? durationSec : rawLines.length * 3;
+  final introSec = (totalDur * 0.06).floor().clamp(0, 12);
+  final outroSec = (totalDur * 0.05).floor().clamp(0, 10);
+  final usableDur = (totalDur - introSec - outroSec).clamp(rawLines.length * 2, totalDur);
+  final weights = rawLines.map((l) => l.length < 8 ? 8 : l.length).toList();
+  final totalWeight = weights.fold<int>(0, (a, b) => a + b);
+
+  double acc = introSec.toDouble();
+  final result = <_TimedLyricLine>[];
+  for (var i = 0; i < rawLines.length; i++) {
+    final sec = acc.round().clamp(0, durationSec > 0 ? durationSec - 1 : acc.round());
+    result.add(_TimedLyricLine(sec, rawLines[i]));
+    acc += (weights[i] / totalWeight) * usableDur;
+  }
+  return result;
 }
 
 class NowPlayingSheet extends StatefulWidget {
@@ -62,6 +77,18 @@ class NowPlayingSheet extends StatefulWidget {
 
 class _NowPlayingSheetState extends State<NowPlayingSheet> {
   bool _showLyrics = false;
+  bool _syncMode = false;
+  List<_TimedLyricLine> _draftLines = [];
+  int _stampCursor = 0;
+  int _lastScrolledIdx = -1;
+  String? _lastTrackId;
+  final _lyricsScrollCtrl = ScrollController();
+
+  @override
+  void dispose() {
+    _lyricsScrollCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -142,7 +169,15 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
               if (_showLyrics)
                 Builder(
                   builder: (_) {
-                    final timedLines = _parseTimedLyrics(track.lyrics, totalSec);
+                    if (_lastTrackId != track.id) {
+                      _lastTrackId = track.id;
+                      _syncMode = false;
+                      _draftLines = [];
+                      _stampCursor = 0;
+                      _lastScrolledIdx = -1;
+                    }
+                    final parsed = _parseTimedLyrics(track.lyrics, totalSec);
+                    final timedLines = _syncMode ? _draftLines : parsed;
                     var activeIdx = -1;
                     for (var i = 0; i < timedLines.length; i++) {
                       if (currentSec >= timedLines[i].timeSec) {
@@ -151,9 +186,22 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                         break;
                       }
                     }
+                    if (!_syncMode && activeIdx >= 0 && activeIdx != _lastScrolledIdx) {
+                      _lastScrolledIdx = activeIdx;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!_lyricsScrollCtrl.hasClients) return;
+                        final target = (activeIdx * 38.0 - 90.0)
+                            .clamp(0.0, _lyricsScrollCtrl.position.maxScrollExtent);
+                        _lyricsScrollCtrl.animateTo(
+                          target,
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOut,
+                        );
+                      });
+                    }
                     return Container(
-                      height: 290,
-                      padding: const EdgeInsets.all(16),
+                      height: 310,
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: surface,
                         border: Border.all(color: border),
@@ -163,25 +211,145 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'ZAMANLI ŞARKI SÖZLERİ',
+                                'ZAMANLI SÖZLER',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  letterSpacing: 1.1,
+                                  letterSpacing: 1.0,
                                   fontWeight: FontWeight.w600,
                                   color: muted,
                                 ),
                               ),
-                              if (timedLines.isNotEmpty)
-                                Text(
-                                  'Satıra dokun & sar',
-                                  style: TextStyle(fontSize: 10, color: muted),
+                              const Spacer(),
+                              if (timedLines.isNotEmpty && !_syncMode)
+                                OutlinedButton.icon(
+                                  onPressed: () {
+                                    setState(() {
+                                      _draftLines = List<_TimedLyricLine>.from(parsed);
+                                      _stampCursor = 0;
+                                      _syncMode = true;
+                                    });
+                                  },
+                                  icon: const Icon(Icons.schedule_rounded, size: 13, color: Color(0xFFFF5500)),
+                                  label: const Text(
+                                    'Eşitle',
+                                    style: TextStyle(fontSize: 11, color: Color(0xFFFF5500)),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    side: const BorderSide(color: Color(0xFFFF5500)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    minimumSize: Size.zero,
+                                  ),
                                 ),
+                              if (_syncMode) ...[
+                                InkWell(
+                                  onTap: () => setState(() {
+                                    _draftLines = _draftLines
+                                        .map((l) => _TimedLyricLine(
+                                              (l.timeSec - 1).clamp(0, totalSec > 0 ? totalSec - 1 : 0),
+                                              l.text,
+                                            ))
+                                        .toList();
+                                  }),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                    child: Text('-1s', style: TextStyle(fontSize: 11, color: fg)),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => setState(() {
+                                    _draftLines = _draftLines
+                                        .map((l) => _TimedLyricLine(
+                                              (l.timeSec + 1).clamp(0, totalSec > 0 ? totalSec - 1 : 0),
+                                              l.text,
+                                            ))
+                                        .toList();
+                                  }),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                    child: Text('+1s', style: TextStyle(fontSize: 11, color: fg)),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                FilledButton(
+                                  onPressed: () {
+                                    final formatted = _draftLines
+                                        .map((l) => '${_formatLrcTag(l.timeSec)} ${l.text}')
+                                        .join('\n');
+                                    music.updateTrackLyrics(track.id, formatted);
+                                    context
+                                        .read<CloudSyncService>()
+                                        .updateCommunityTrackLyrics(track.id, formatted);
+                                    setState(() => _syncMode = false);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Şarkı sözleri zamanlandı ve buluta senkronize edildi'),
+                                        duration: Duration(seconds: 2),
+                                      ),
+                                    );
+                                  },
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFFFF5500),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    minimumSize: Size.zero,
+                                  ),
+                                  child: const Text('Kaydet', style: TextStyle(fontSize: 11)),
+                                ),
+                                const SizedBox(width: 4),
+                                InkWell(
+                                  onTap: () => setState(() => _syncMode = false),
+                                  child: Icon(Icons.close_rounded, size: 16, color: muted),
+                                ),
+                              ],
                             ],
                           ),
-                          const SizedBox(height: 10),
+                          if (_syncMode && timedLines.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF5500).withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Satır #${_stampCursor + 1}: ${timedLines[_stampCursor].text}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 11, color: fg),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton(
+                                    onPressed: () {
+                                      setState(() {
+                                        _draftLines[_stampCursor] = _TimedLyricLine(
+                                          currentSec,
+                                          _draftLines[_stampCursor].text,
+                                        );
+                                        if (_stampCursor < _draftLines.length - 1) {
+                                          _stampCursor++;
+                                        }
+                                      });
+                                    },
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: const Color(0xFFFF5500),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      minimumSize: Size.zero,
+                                    ),
+                                    child: Text(
+                                      'Damgala (${formatTime(currentSec)})',
+                                      style: const TextStyle(fontSize: 10),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
                           Expanded(
                             child: timedLines.isEmpty
                                 ? Text(
@@ -189,12 +357,22 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                     style: TextStyle(fontSize: 14, color: muted),
                                   )
                                 : ListView.builder(
+                                    controller: _lyricsScrollCtrl,
                                     itemCount: timedLines.length,
                                     itemBuilder: (_, idx) {
                                       final line = timedLines[idx];
-                                      final isActive = idx == activeIdx;
+                                      final isActive = _syncMode ? idx == _stampCursor : idx == activeIdx;
                                       return InkWell(
-                                        onTap: () => music.seek(Duration(seconds: line.timeSec)),
+                                        onTap: () {
+                                          if (_syncMode) {
+                                            setState(() {
+                                              _draftLines[idx] = _TimedLyricLine(currentSec, line.text);
+                                              _stampCursor = (idx + 1).clamp(0, _draftLines.length - 1);
+                                            });
+                                          } else {
+                                            music.seek(Duration(seconds: line.timeSec));
+                                          }
+                                        },
                                         borderRadius: BorderRadius.circular(6),
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(
