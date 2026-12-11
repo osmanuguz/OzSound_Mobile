@@ -11,6 +11,7 @@ import '../widgets/waveform_bars.dart';
 import 'artist_profile_screen.dart';
 import 'collab_board_screen.dart';
 import 'edit_track_sheet.dart';
+import 'listening_room_screen.dart';
 import 'now_playing_sheet.dart';
 import 'story_share_sheet.dart';
 import 'upload_track_sheet.dart';
@@ -680,6 +681,15 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: Icon(Icons.login_rounded, size: 16, color: muted),
               label: Text('Giriş', style: TextStyle(fontSize: 12, color: fg)),
             ),
+          IconButton(
+            tooltip: 'Canlı Dinleme Odası',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const ListeningRoomScreen()),
+              );
+            },
+            icon: Icon(Icons.radio_rounded, size: 19, color: muted),
+          ),
           IconButton(
             tooltip: 'İş Birliği (Collab)',
             onPressed: () {

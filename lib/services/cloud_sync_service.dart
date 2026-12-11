@@ -493,6 +493,71 @@ class CloudSyncService extends ChangeNotifier {
     await FirebaseFirestore.instance.collection('collab_posts').doc(postId).delete();
   }
 
+  // --- Canlı Dinleme Odası (Listening Party) ---
+  Future<void> createOrUpdateListeningRoom({
+    required String code,
+    required String hostName,
+    required String trackId,
+    required String trackTitle,
+    required String trackArtist,
+    required bool isPlaying,
+    required int positionSec,
+  }) async {
+    if (!_firebaseAvailable || _user == null) return;
+    await FirebaseFirestore.instance.collection('listening_rooms').doc(code).set(
+      {
+        'code': code,
+        'hostUid': _user!.uid,
+        'hostName': hostName,
+        'trackId': trackId,
+        'trackTitle': trackTitle,
+        'trackArtist': trackArtist,
+        'isPlaying': isPlaying,
+        'positionSec': positionSec,
+        'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
+      },
+      SetOptions(merge: true),
+    );
+  }
+
+  Stream<Map<String, dynamic>?> streamListeningRoom(String code) {
+    if (!_firebaseAvailable) return const Stream.empty();
+    return FirebaseFirestore.instance
+        .collection('listening_rooms')
+        .doc(code)
+        .snapshots()
+        .map((snap) => snap.exists ? snap.data() : null);
+  }
+
+  Future<void> sendListeningRoomMessage({
+    required String code,
+    required String author,
+    required String text,
+  }) async {
+    if (!_firebaseAvailable || _user == null) return;
+    final ref = FirebaseFirestore.instance.collection('listening_rooms').doc(code);
+    final snap = await ref.get();
+    if (!snap.exists) return;
+    final existing = (snap.data()?['messages'] as List<dynamic>?) ?? <dynamic>[];
+    final now = DateTime.now();
+    final hhmm =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final trimmed = existing.length >= 30 ? existing.sublist(existing.length - 29) : existing;
+    final next = [
+      ...trimmed,
+      {
+        'id': 'm-${DateTime.now().millisecondsSinceEpoch}',
+        'author': author.trim().isEmpty ? 'Dinleyici' : author.trim(),
+        'text': text.trim(),
+        'time': hhmm,
+      },
+    ];
+    await ref.set(
+      {'messages': next, 'updatedAtMs': DateTime.now().millisecondsSinceEpoch},
+      SetOptions(merge: true),
+    );
+  }
+
   @override
   void dispose() {
     _debounceTimer?.cancel();
