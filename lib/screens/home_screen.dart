@@ -164,6 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openSettingsSheet() {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Consumer<MusicProvider>(
         builder: (context, music, _) {
@@ -173,16 +174,20 @@ class _HomeScreenState extends State<HomeScreen> {
           final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
           final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
           return Container(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.82,
+            ),
             decoration: BoxDecoration(
               color: bg,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
               border: Border(top: BorderSide(color: border)),
             ),
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 Text(
                   AppStrings.of(music.lang, 'settings'),
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
@@ -234,7 +239,58 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
                   }).toList(),
                 ),
+                const SizedBox(height: 14),
+                Text('5-Bant Manuel EQ', style: TextStyle(fontSize: 12, color: muted)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: MusicProvider.eqPresets.keys.map((preset) {
+                    final active = music.eqPreset == preset;
+                    return ChoiceChip(
+                      label: Text(preset, style: const TextStyle(fontSize: 11)),
+                      selected: active,
+                      selectedColor: const Color(0xFFFF5500),
+                      labelStyle: TextStyle(color: active ? Colors.white : fg),
+                      onSelected: (_) => music.applyEqPreset(preset),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 8),
+                ...List.generate(5, (i) {
+                  final val = music.eqBands[i];
+                  return Row(
+                    children: [
+                      SizedBox(
+                        width: 44,
+                        child: Text(
+                          MusicProvider.eqLabels[i],
+                          style: TextStyle(fontSize: 10, color: muted),
+                        ),
+                      ),
+                      Expanded(
+                        child: Slider(
+                          value: val,
+                          min: -12,
+                          max: 12,
+                          divisions: 24,
+                          activeColor: const Color(0xFFFF5500),
+                          onChanged: (v) => music.setEqBand(i, v),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 34,
+                        child: Text(
+                          '${val > 0 ? '+' : ''}${val.round()}',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(fontSize: 10, color: fg),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
               ],
+            ),
             ),
           );
         },

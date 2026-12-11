@@ -189,6 +189,8 @@ class MusicProvider extends ChangeNotifier {
   bool _darkMode = true;
   bool _crossfadeEnabled = true;
   String _lang = 'tr';
+  List<double> _eqBands = [0, 0, 0, 0, 0];
+  String _eqPreset = 'Düz';
   double _playbackRate = 1.0;
   SpatialMode _spatialMode = SpatialMode.standard;
   int? _sleepMinutesLeft;
@@ -228,7 +230,19 @@ class MusicProvider extends ChangeNotifier {
   bool get darkMode => _darkMode;
   bool get crossfadeEnabled => _crossfadeEnabled;
   String get lang => _lang;
+  List<double> get eqBands => _eqBands;
+  String get eqPreset => _eqPreset;
   double get playbackRate => _playbackRate;
+
+  static const List<String> eqLabels = ['60Hz', '230Hz', '910Hz', '3.6kHz', '14kHz'];
+  static const Map<String, List<double>> eqPresets = {
+    'Düz': [0, 0, 0, 0, 0],
+    'Pop': [-1, 2, 4, 2, -1],
+    'Rock': [4, 2, -1, 3, 4],
+    'Akustik': [2, 1, 2, 3, 2],
+    'Bas': [7, 4, 0, -1, 1],
+    'Vokal': [-2, 0, 4, 4, 1],
+  };
   SpatialMode get spatialMode => _spatialMode;
   int? get sleepMinutesLeft => _sleepMinutesLeft;
   Duration get position => _position;
@@ -315,6 +329,12 @@ class MusicProvider extends ChangeNotifier {
       if (map['lang'] is String && (map['lang'] == 'tr' || map['lang'] == 'en')) {
         _lang = map['lang'] as String;
       }
+      if (map['eqBands'] is List && (map['eqBands'] as List).length == 5) {
+        _eqBands = (map['eqBands'] as List).map((e) => (e as num).toDouble()).toList();
+      }
+      if (map['eqPreset'] is String) {
+        _eqPreset = map['eqPreset'] as String;
+      }
       if (map['followedArtists'] is List) {
         _followedArtists =
             (map['followedArtists'] as List).map((e) => e.toString()).toList();
@@ -371,6 +391,8 @@ class MusicProvider extends ChangeNotifier {
         'darkMode': _darkMode,
         'crossfadeEnabled': _crossfadeEnabled,
         'lang': _lang,
+        'eqBands': _eqBands,
+        'eqPreset': _eqPreset,
         'likedTrackIds': likedTrackIds,
         'followedArtists': _followedArtists,
         'recentlyPlayedIds': _recentlyPlayedIds,
@@ -508,6 +530,25 @@ class MusicProvider extends ChangeNotifier {
 
   void toggleLang() {
     _lang = _lang == 'tr' ? 'en' : 'tr';
+    _saveLocalState(notifyCloud: false);
+    notifyListeners();
+  }
+
+  void setEqBand(int index, double gainDb) {
+    if (index < 0 || index >= _eqBands.length) return;
+    final next = List<double>.from(_eqBands);
+    next[index] = gainDb.clamp(-12.0, 12.0);
+    _eqBands = next;
+    _eqPreset = 'Özel';
+    _saveLocalState(notifyCloud: false);
+    notifyListeners();
+  }
+
+  void applyEqPreset(String presetName) {
+    final vals = eqPresets[presetName];
+    if (vals == null) return;
+    _eqBands = List<double>.from(vals);
+    _eqPreset = presetName;
     _saveLocalState(notifyCloud: false);
     notifyListeners();
   }
