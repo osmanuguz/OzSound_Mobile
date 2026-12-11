@@ -193,6 +193,8 @@ class MusicProvider extends ChangeNotifier {
   int? _sleepMinutesLeft;
   Duration _position = Duration.zero;
   Duration _duration = Duration(seconds: kInitialTracks.first.durationSec);
+  int? _loopASec;
+  int? _loopBSec;
 
   String _selectedGenre = 'Tümü';
   String _searchQuery = '';
@@ -229,6 +231,8 @@ class MusicProvider extends ChangeNotifier {
   int? get sleepMinutesLeft => _sleepMinutesLeft;
   Duration get position => _position;
   Duration get duration => _duration;
+  int? get loopASec => _loopASec;
+  int? get loopBSec => _loopBSec;
   String get selectedGenre => _selectedGenre;
   String get searchQuery => _searchQuery;
   String get sortBy => _sortBy;
@@ -281,6 +285,12 @@ class MusicProvider extends ChangeNotifier {
     if (p == null) return;
     _posSub = p.positionStream.listen((pos) {
       _position = pos;
+      if (_loopASec != null &&
+          _loopBSec != null &&
+          _loopBSec! > _loopASec! &&
+          pos.inSeconds >= _loopBSec!) {
+        seek(Duration(seconds: _loopASec!));
+      }
       notifyListeners();
     });
     _stateSub = p.playerStateStream.listen((state) {
@@ -570,6 +580,27 @@ class MusicProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setLoopA() {
+    final sec = _position.inSeconds;
+    _loopASec = sec;
+    if (_loopBSec != null && _loopBSec! <= sec) _loopBSec = null;
+    notifyListeners();
+  }
+
+  void setLoopB() {
+    final sec = _position.inSeconds;
+    if (_loopASec != null && sec > _loopASec!) {
+      _loopBSec = sec;
+      notifyListeners();
+    }
+  }
+
+  void clearLoop() {
+    _loopASec = null;
+    _loopBSec = null;
+    notifyListeners();
+  }
+
   Future<void> playTrack(String id) async {
     final idx = _tracks.indexWhere((t) => t.id == id);
     if (idx == -1) return;
@@ -577,6 +608,8 @@ class MusicProvider extends ChangeNotifier {
     final track = _tracks[idx];
     _activeTrackId = id;
     _isPlaying = true;
+    _loopASec = null;
+    _loopBSec = null;
     _position = Duration.zero;
     _duration = Duration(seconds: track.durationSec);
     _tracks[idx] = track.copyWith(plays: track.plays + 1);

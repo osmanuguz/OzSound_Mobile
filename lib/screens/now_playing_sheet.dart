@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/music_models.dart';
@@ -267,6 +268,86 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                       Icons.repeat_one_rounded,
                       size: 20,
                       color: music.repeatOne ? const Color(0xFFFF5500) : muted,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 18),
+
+              // A-B Bölüm Tekrarı & Saniyeden Paylaş
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: music.setLoopA,
+                    icon: Icon(
+                      Icons.repeat_rounded,
+                      size: 14,
+                      color: music.loopASec != null ? const Color(0xFFFF5500) : muted,
+                    ),
+                    label: Text(
+                      music.loopASec != null ? 'A: ${formatTime(music.loopASec!)}' : 'A Noktası',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: music.loopASec != null ? const Color(0xFFFF5500) : fg,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(
+                        color: music.loopASec != null ? const Color(0xFFFF5500) : border,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      minimumSize: Size.zero,
+                    ),
+                  ),
+                  OutlinedButton(
+                    onPressed: music.loopASec == null ? null : music.setLoopB,
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor:
+                          music.loopBSec != null ? const Color(0xFFFF5500) : surface,
+                      side: BorderSide(
+                        color: music.loopBSec != null ? const Color(0xFFFF5500) : border,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      minimumSize: Size.zero,
+                    ),
+                    child: Text(
+                      music.loopBSec != null ? 'B: ${formatTime(music.loopBSec!)}' : 'B Noktası',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: music.loopBSec != null ? Colors.white : fg,
+                      ),
+                    ),
+                  ),
+                  if (music.loopASec != null || music.loopBSec != null)
+                    TextButton(
+                      onPressed: music.clearLoop,
+                      child: Text('Temizle', style: TextStyle(fontSize: 11, color: muted)),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      final url =
+                          'https://osmanuguz.github.io/OzSound/?track=${Uri.encodeComponent(track.id)}&t=$currentSec';
+                      Clipboard.setData(ClipboardData(text: url));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('${formatTime(currentSec)} anından link kopyalandı'),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                    icon: Icon(Icons.link_rounded, size: 14, color: muted),
+                    label: Text(
+                      '${formatTime(currentSec)} paylaş',
+                      style: TextStyle(fontSize: 11, color: fg),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: border),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      minimumSize: Size.zero,
                     ),
                   ),
                 ],
