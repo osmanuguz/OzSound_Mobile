@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
@@ -207,6 +208,125 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 const SizedBox(width: 8),
                 _stat('Liste', '${music.playlists.length}', surface, border, fg, muted),
               ],
+            ),
+            const SizedBox(height: 14),
+            // OzSound Dinleme Özeti (Wrapped)
+            Builder(
+              builder: (_) {
+                final sample = music.recentlyPlayedTracks.isNotEmpty
+                    ? music.recentlyPlayedTracks
+                    : (music.likedTracks.isNotEmpty
+                        ? music.likedTracks
+                        : music.tracks.take(3).toList());
+                final genreCount = <String, int>{};
+                final artistCount = <String, int>{};
+                var totalSec = 0;
+                for (final t in sample) {
+                  genreCount[t.genre] = (genreCount[t.genre] ?? 0) + 1;
+                  artistCount[t.artist] = (artistCount[t.artist] ?? 0) + 1;
+                  totalSec += t.durationSec;
+                }
+                final topGenre = genreCount.isEmpty
+                    ? 'Indie / Alternatif'
+                    : (genreCount.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+                        .first
+                        .key;
+                final topArtist = artistCount.isEmpty
+                    ? 'SoundHelix'
+                    : (artistCount.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+                        .first
+                        .key;
+                final mins = (totalSec / 60).round().clamp(1, 9999);
+
+                return Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    border: Border.all(color: border),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'OZSOUND DİNLEME ÖZETİ',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                              color: Color(0xFFFF5500),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () {
+                              Share.share(
+                                'OzSound Dinleme Özetim — ${_nameCtrl.text}\n'
+                                'Favori Tür: $topGenre\n'
+                                'Top Sanatçı: $topArtist\n'
+                                'Tahmini Süre: ~$mins dk · ${music.likedTracks.length} beğeni\n'
+                                'https://osmanuguz.github.io/OzSound/',
+                              );
+                            },
+                            icon: Icon(Icons.share_outlined, size: 14, color: muted),
+                            label: Text('Paylaş', style: TextStyle(fontSize: 11, color: fg)),
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Favori Tür', style: TextStyle(fontSize: 10, color: muted)),
+                                Text(
+                                  topGenre,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Top Sanatçı', style: TextStyle(fontSize: 10, color: muted)),
+                                Text(
+                                  topArtist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text('Süre', style: TextStyle(fontSize: 10, color: muted)),
+                              Text(
+                                '$mins dk',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 18),
             TextField(
