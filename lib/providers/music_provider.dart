@@ -196,6 +196,7 @@ class MusicProvider extends ChangeNotifier {
   String _selectedGenre = 'Tümü';
   String _searchQuery = '';
   String _sortBy = 'recent'; // recent | plays | likes
+  bool _onlyFollowing = false;
   String? _selectedArtist;
 
   VoidCallback? onCloudRelevantStateChanged;
@@ -228,6 +229,7 @@ class MusicProvider extends ChangeNotifier {
   String get selectedGenre => _selectedGenre;
   String get searchQuery => _searchQuery;
   String get sortBy => _sortBy;
+  bool get onlyFollowing => _onlyFollowing;
   String? get selectedArtist => _selectedArtist;
 
   Track? get activeTrack {
@@ -251,6 +253,7 @@ class MusicProvider extends ChangeNotifier {
   List<Track> get filteredTracks {
     final q = _searchQuery.trim().toLowerCase();
     final list = _tracks.where((t) {
+      if (_onlyFollowing && !_followedArtists.contains(t.artist)) return false;
       if (_selectedArtist != null && t.artist != _selectedArtist) return false;
       if (_selectedGenre != 'Tümü' && t.genre != _selectedGenre) return false;
       if (q.isNotEmpty &&
@@ -477,6 +480,11 @@ class MusicProvider extends ChangeNotifier {
 
   void setSortBy(String sort) {
     _sortBy = sort;
+    notifyListeners();
+  }
+
+  void toggleOnlyFollowing() {
+    _onlyFollowing = !_onlyFollowing;
     notifyListeners();
   }
 

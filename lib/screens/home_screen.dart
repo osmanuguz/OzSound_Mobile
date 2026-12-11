@@ -560,7 +560,35 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
+        // Takip Ettiklerim filtresi
+        Row(
+          children: [
+            ChoiceChip(
+              label: const Text('Tümü', style: TextStyle(fontSize: 12)),
+              selected: !music.onlyFollowing,
+              selectedColor: const Color(0xFFFF5500),
+              labelStyle: TextStyle(color: !music.onlyFollowing ? Colors.white : fg),
+              onSelected: (_) {
+                if (music.onlyFollowing) music.toggleOnlyFollowing();
+              },
+            ),
+            const SizedBox(width: 8),
+            ChoiceChip(
+              label: Text(
+                'Takip Ettiklerim (${music.followedArtists.length})',
+                style: const TextStyle(fontSize: 12),
+              ),
+              selected: music.onlyFollowing,
+              selectedColor: const Color(0xFFFF5500),
+              labelStyle: TextStyle(color: music.onlyFollowing ? Colors.white : fg),
+              onSelected: (_) {
+                if (!music.onlyFollowing) music.toggleOnlyFollowing();
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         // Tür çipleri
         SizedBox(
           height: 32,
