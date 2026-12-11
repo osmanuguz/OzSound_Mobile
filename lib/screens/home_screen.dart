@@ -1231,6 +1231,21 @@ class _HomeScreenState extends State<HomeScreen> {
                       },
                       child: Icon(Icons.qr_code_2_rounded, size: 16, color: muted),
                     ),
+                    const SizedBox(width: 14),
+                    InkWell(
+                      onTap: () {
+                        final embedCode =
+                            '<iframe src="https://osmanuguz.github.io/OzSound/?embed=1&track=${Uri.encodeComponent(track.id)}" width="100%" height="166" style="border:0;border-radius:8px;" loading="lazy"></iframe>';
+                        Clipboard.setData(ClipboardData(text: embedCode));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Embed iframe kodu panoya kopyalandı'),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      child: Icon(Icons.code_rounded, size: 16, color: muted),
+                    ),
                     const SizedBox(width: 16),
                     InkWell(
                       onTap: () async {

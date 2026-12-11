@@ -244,6 +244,22 @@ class ArtistProfileScreen extends StatelessWidget {
             : defaultProfile.bio;
     final avatarDataUrl = custom?['avatarDataUrl'];
     final avatarImg = _decodeAvatar(avatarDataUrl);
+    final events = <Map<String, String>>[];
+    if (custom?['events'] != null && custom!['events']!.isNotEmpty) {
+      try {
+        final rawList = jsonDecode(custom['events']!) as List<dynamic>;
+        for (final item in rawList) {
+          if (item is Map) {
+            events.add({
+              'id': (item['id'] ?? '').toString(),
+              'date': (item['date'] ?? '').toString(),
+              'city': (item['city'] ?? '').toString(),
+              'venue': (item['venue'] ?? '').toString(),
+            });
+          }
+        }
+      } catch (_) {}
+    }
     final followers = defaultProfile.baseFollowers + (isFollowed ? 1 : 0);
     final myDisplayName = (music.myProfile['displayName'] ?? '').trim().toLowerCase();
     final artistLower = artist.trim().toLowerCase();
@@ -467,6 +483,77 @@ class ArtistProfileScreen extends StatelessWidget {
               }).toList(),
             ),
           ],
+          if (events.isNotEmpty || canEdit) ...[
+            const SizedBox(height: 18),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'KONSER & SAHNE TAKVİMİ',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.8,
+                    color: muted,
+                  ),
+                ),
+                if (canEdit)
+                  TextButton.icon(
+                    onPressed: () => _openAddEventDialog(context, events, dark, surface, border, fg),
+                    icon: const Icon(Icons.add_rounded, size: 15, color: Color(0xFFFF5500)),
+                    label: const Text(
+                      'Tarih Ekle',
+                      style: TextStyle(fontSize: 11, color: Color(0xFFFF5500)),
+                    ),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      minimumSize: Size.zero,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (events.isEmpty)
+              Text(
+                'Yaklaşan konser veya sahne tarihi eklenmemiş.',
+                style: TextStyle(fontSize: 12, color: muted),
+              )
+            else
+              ...events.map((ev) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Material(
+                      color: surface,
+                      shape: RoundedRectangleBorder(
+                        side: BorderSide(color: border),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.event_rounded, size: 18, color: Color(0xFFFF5500)),
+                        title: Text(
+                          ev['venue'] ?? '',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg),
+                        ),
+                        subtitle: Text(
+                          '${ev['date'] ?? ''} · ${ev['city'] ?? ''}',
+                          style: TextStyle(fontSize: 11, color: muted),
+                        ),
+                        trailing: canEdit
+                            ? IconButton(
+                                icon: Icon(Icons.delete_outline_rounded, size: 18, color: muted),
+                                onPressed: () {
+                                  final next = events.where((e) => e['id'] != ev['id']).toList();
+                                  music.updateArtistProfile(
+                                    artist,
+                                    eventsJson: jsonEncode(next),
+                                  );
+                                },
+                              )
+                            : null,
+                      ),
+                    ),
+                  )),
+          ],
           const SizedBox(height: 18),
           Text(
             'POPÜLER PARÇALAR',
@@ -516,6 +603,80 @@ class ArtistProfileScreen extends StatelessWidget {
               ),
             );
           }),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openAddEventDialog(
+    BuildContext context,
+    List<Map<String, String>> existing,
+    bool dark,
+    Color surface,
+    Color border,
+    Color fg,
+  ) async {
+    final dateCtrl = TextEditingController(
+      text: DateTime.now().toIso8601String().substring(0, 10),
+    );
+    final cityCtrl = TextEditingController();
+    final venueCtrl = TextEditingController();
+    final music = context.read<MusicProvider>();
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: surface,
+        title: Text('Sahne / Konser Ekle', style: TextStyle(fontSize: 15, color: fg)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: dateCtrl,
+              style: TextStyle(color: fg, fontSize: 13),
+              decoration: const InputDecoration(labelText: 'Tarih (YYYY-AA-GG)'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: cityCtrl,
+              style: TextStyle(color: fg, fontSize: 13),
+              decoration: const InputDecoration(labelText: 'Şehir (örn: İstanbul)'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: venueCtrl,
+              style: TextStyle(color: fg, fontSize: 13),
+              decoration: const InputDecoration(labelText: 'Mekan (örn: Kadıköy Sahne)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('İptal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF5500)),
+            onPressed: () {
+              if (dateCtrl.text.trim().isEmpty ||
+                  cityCtrl.text.trim().isEmpty ||
+                  venueCtrl.text.trim().isEmpty) {
+                return;
+              }
+              final next = [
+                ...existing,
+                {
+                  'id': 'ev-${DateTime.now().millisecondsSinceEpoch}',
+                  'date': dateCtrl.text.trim(),
+                  'city': cityCtrl.text.trim(),
+                  'venue': venueCtrl.text.trim(),
+                },
+              ];
+              music.updateArtistProfile(artist, eventsJson: jsonEncode(next));
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('Ekle'),
+          ),
         ],
       ),
     );
