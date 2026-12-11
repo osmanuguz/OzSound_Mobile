@@ -139,6 +139,14 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
     setState(() => _busy = true);
     try {
       await Clipboard.setData(ClipboardData(text: _trackUrl));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Şarkı linki panoya kopyalandı — Instagram Story’de yapıştırabilirsin.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
       if (_coverProvider != null && mounted) {
         await precacheImage(_coverProvider!, context);
       }

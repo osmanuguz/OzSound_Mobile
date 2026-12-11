@@ -90,9 +90,36 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
       isUserUploaded: true,
     );
 
+    final cloud = context.read<CloudSyncService>();
+    final messenger = ScaffoldMessenger.of(context);
     context.read<MusicProvider>().publishTrack(track);
-    context.read<CloudSyncService>().publishCommunityTrack(track);
     Navigator.of(context).pop();
+
+    if (cloud.user == null) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Parça cihaza eklendi. Linkten herkesin dinleyebilmesi için Google ile giriş yapın.',
+          ),
+          duration: Duration(seconds: 3),
+        ),
+      );
+    } else {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Parça buluta yükleniyor...'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      cloud.publishCommunityTrack(track).then((_) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Parça buluta yüklendi — linkten herkes dinleyebilir!'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      });
+    }
   }
 
   @override
