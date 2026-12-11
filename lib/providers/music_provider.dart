@@ -188,6 +188,7 @@ class MusicProvider extends ChangeNotifier {
   bool _repeatOne = false;
   bool _darkMode = true;
   bool _crossfadeEnabled = true;
+  String _lang = 'tr';
   double _playbackRate = 1.0;
   SpatialMode _spatialMode = SpatialMode.standard;
   int? _sleepMinutesLeft;
@@ -226,6 +227,7 @@ class MusicProvider extends ChangeNotifier {
   bool get repeatOne => _repeatOne;
   bool get darkMode => _darkMode;
   bool get crossfadeEnabled => _crossfadeEnabled;
+  String get lang => _lang;
   double get playbackRate => _playbackRate;
   SpatialMode get spatialMode => _spatialMode;
   int? get sleepMinutesLeft => _sleepMinutesLeft;
@@ -310,6 +312,9 @@ class MusicProvider extends ChangeNotifier {
       if (map['crossfadeEnabled'] is bool) {
         _crossfadeEnabled = map['crossfadeEnabled'] as bool;
       }
+      if (map['lang'] is String && (map['lang'] == 'tr' || map['lang'] == 'en')) {
+        _lang = map['lang'] as String;
+      }
       if (map['followedArtists'] is List) {
         _followedArtists =
             (map['followedArtists'] as List).map((e) => e.toString()).toList();
@@ -365,6 +370,7 @@ class MusicProvider extends ChangeNotifier {
       final data = {
         'darkMode': _darkMode,
         'crossfadeEnabled': _crossfadeEnabled,
+        'lang': _lang,
         'likedTrackIds': likedTrackIds,
         'followedArtists': _followedArtists,
         'recentlyPlayedIds': _recentlyPlayedIds,
@@ -496,6 +502,12 @@ class MusicProvider extends ChangeNotifier {
 
   void toggleCrossfade() {
     _crossfadeEnabled = !_crossfadeEnabled;
+    _saveLocalState(notifyCloud: false);
+    notifyListeners();
+  }
+
+  void toggleLang() {
+    _lang = _lang == 'tr' ? 'en' : 'tr';
     _saveLocalState(notifyCloud: false);
     notifyListeners();
   }

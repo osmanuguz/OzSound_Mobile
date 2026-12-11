@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
@@ -183,10 +184,29 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Oynatıcı Ayarları',
+                  AppStrings.of(music.lang, 'settings'),
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
                 ),
                 const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Dil / Language', style: TextStyle(fontSize: 13, color: fg)),
+                    OutlinedButton(
+                      onPressed: music.toggleLang,
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: border),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        minimumSize: Size.zero,
+                      ),
+                      child: Text(
+                        music.lang == 'tr' ? 'Türkçe (TR)' : 'English (EN)',
+                        style: TextStyle(fontSize: 12, color: fg),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text('Yumuşak Geçiş (Fade-In)', style: TextStyle(fontSize: 13, color: fg)),
@@ -677,12 +697,27 @@ class _HomeScreenState extends State<HomeScreen> {
           selectedFontSize: 11,
           unselectedFontSize: 11,
           elevation: 0,
-          items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.explore_outlined, size: 20), label: 'Keşfet'),
-            BottomNavigationBarItem(icon: Icon(Icons.favorite_border, size: 20), label: 'Kütüphane'),
-            BottomNavigationBarItem(icon: Icon(Icons.queue_music_rounded, size: 20), label: 'Kuyruk'),
-            BottomNavigationBarItem(icon: Icon(Icons.library_music_outlined, size: 20), label: 'Listeler'),
-            BottomNavigationBarItem(icon: Icon(Icons.bar_chart_rounded, size: 20), label: 'Stüdyo'),
+          items: [
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.explore_outlined, size: 20),
+              label: AppStrings.of(music.lang, 'discover'),
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.favorite_border, size: 20),
+              label: AppStrings.of(music.lang, 'library'),
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.queue_music_rounded, size: 20),
+              label: AppStrings.of(music.lang, 'queue'),
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.library_music_outlined, size: 20),
+              label: AppStrings.of(music.lang, 'playlists'),
+            ),
+            BottomNavigationBarItem(
+              icon: const Icon(Icons.bar_chart_rounded, size: 20),
+              label: AppStrings.of(music.lang, 'studio'),
+            ),
           ],
         ),
       ),
