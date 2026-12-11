@@ -174,6 +174,7 @@ class MusicProvider extends ChangeNotifier {
   List<Playlist> _playlists = List<Playlist>.from(kInitialPlaylists);
   List<String> _followedArtists = ['Kuzey & Vera'];
   List<String> _recentlyPlayedIds = [];
+  List<String> _upNextIds = [];
   Map<String, String> _offlinePaths = {};
   Map<String, Map<String, String>> _artistProfiles = {};
   Map<String, String> _myProfile = {
@@ -204,6 +205,11 @@ class MusicProvider extends ChangeNotifier {
   List<Playlist> get playlists => _playlists;
   List<String> get followedArtists => _followedArtists;
   List<String> get recentlyPlayedIds => _recentlyPlayedIds;
+  List<String> get upNextIds => _upNextIds;
+  List<Track> get upNextTracks {
+    final map = {for (final t in _tracks) t.id: t};
+    return _upNextIds.map((id) => map[id]).whereType<Track>().toList();
+  }
   Map<String, Map<String, String>> get artistProfiles => _artistProfiles;
   Map<String, String> get myProfile => _myProfile;
   Set<String> get offlineTrackIds => _offlinePaths.keys.toSet();
@@ -635,6 +641,14 @@ class MusicProvider extends ChangeNotifier {
       await playTrack(_activeTrackId!);
       return;
     }
+    if (_upNextIds.isNotEmpty) {
+      final nextId = _upNextIds.removeAt(0);
+      notifyListeners();
+      if (_tracks.any((t) => t.id == nextId)) {
+        await playTrack(nextId);
+        return;
+      }
+    }
     if (_shuffle && _tracks.length > 1) {
       final others = _tracks.where((t) => t.id != _activeTrackId).toList();
       final pick = others[Random().nextInt(others.length)];
@@ -644,6 +658,31 @@ class MusicProvider extends ChangeNotifier {
     final idx = _tracks.indexWhere((t) => t.id == _activeTrackId);
     final next = _tracks[(idx + 1) % _tracks.length];
     await playTrack(next.id);
+  }
+
+  void addToUpNext(String id) {
+    _upNextIds = [id, ..._upNextIds.where((e) => e != id)];
+    notifyListeners();
+  }
+
+  void removeFromUpNext(String id) {
+    _upNextIds = _upNextIds.where((e) => e != id).toList();
+    notifyListeners();
+  }
+
+  void moveUpNext(int index, int delta) {
+    final target = index + delta;
+    if (target < 0 || target >= _upNextIds.length) return;
+    final copy = List<String>.from(_upNextIds);
+    final item = copy.removeAt(index);
+    copy.insert(target, item);
+    _upNextIds = copy;
+    notifyListeners();
+  }
+
+  void clearUpNext() {
+    _upNextIds = [];
+    notifyListeners();
   }
 
   Future<void> playPrev() async {

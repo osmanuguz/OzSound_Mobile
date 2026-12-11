@@ -821,6 +821,25 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 14),
+                    InkWell(
+                      onTap: () {
+                        music.addToUpNext(track.id);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('"${track.title}" sıradaki olarak eklendi'),
+                            duration: const Duration(seconds: 1),
+                          ),
+                        );
+                      },
+                      child: Icon(
+                        Icons.queue_play_next_rounded,
+                        size: 16,
+                        color: music.upNextIds.contains(track.id)
+                            ? const Color(0xFFFF5500)
+                            : muted,
+                      ),
+                    ),
                     const SizedBox(width: 16),
                     InkWell(
                       onTap: () async {
@@ -979,9 +998,77 @@ class _HomeScreenState extends State<HomeScreen> {
     Color fg,
     Color muted,
   ) {
+    final upNext = music.upNextTracks;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (upNext.isNotEmpty) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Sıradaki (Öncelikli · ${upNext.length})',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFFFF5500),
+                ),
+              ),
+              TextButton(
+                onPressed: music.clearUpNext,
+                child: Text('Temizle', style: TextStyle(fontSize: 12, color: muted)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ...List.generate(upNext.length, (i) {
+            final t = upNext[i];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: surface,
+                shape: RoundedRectangleBorder(
+                  side: BorderSide(color: const Color(0xFFFF5500).withValues(alpha: 0.5)),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: ListTile(
+                  dense: true,
+                  leading: Text(
+                    '#${i + 1}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFFF5500),
+                    ),
+                  ),
+                  title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: fg)),
+                  subtitle: Text(t.artist, style: TextStyle(fontSize: 11, color: muted)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: Icon(Icons.keyboard_arrow_up, size: 18, color: muted),
+                        onPressed: i == 0 ? null : () => music.moveUpNext(i, -1),
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.keyboard_arrow_down, size: 18, color: muted),
+                        onPressed: i == upNext.length - 1 ? null : () => music.moveUpNext(i, 1),
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.close, size: 16, color: muted),
+                        onPressed: () => music.removeFromUpNext(t.id),
+                      ),
+                    ],
+                  ),
+                  onTap: () {
+                    music.removeFromUpNext(t.id);
+                    music.playTrack(t.id);
+                  },
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 14),
+        ],
         Text(
           'Çalma Kuyruğu (${music.tracks.length})',
           style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg),
