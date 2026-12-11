@@ -561,6 +561,40 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         const SizedBox(height: 10),
+        // Ruh Hali (Mood) Hızlı Miks Çipleri
+        SizedBox(
+          height: 32,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              ('Gece Sürüşü', ['Indie / Alternatif', 'Elektronik / EDM', 'R&B / Soul']),
+              ('Odak & Kodlama', ['Lo-Fi / Beat', 'Enstrümantal', 'Klasik']),
+              ('Enerjik', ['Türkçe Pop', 'Pop', 'Rap / Hip-Hop', 'Rock / Metal']),
+              ('Sakin Akustik', ['Akustik', 'Anadolu Rock', 'Caz / Blues', 'Türk Halk Müziği']),
+            ].map((mood) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ActionChip(
+                  avatar: const Icon(Icons.play_arrow_rounded, size: 15, color: Color(0xFFFF5500)),
+                  label: Text(mood.$1, style: TextStyle(fontSize: 11, color: fg)),
+                  backgroundColor: surface,
+                  side: BorderSide(color: border),
+                  padding: EdgeInsets.zero,
+                  onPressed: () {
+                    final matched =
+                        music.tracks.where((t) => mood.$2.contains(t.genre)).toList();
+                    if (matched.isEmpty) return;
+                    for (final t in matched.skip(1)) {
+                      music.addToUpNext(t.id);
+                    }
+                    music.playTrack(matched.first.id);
+                  },
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 10),
         // Takip Ettiklerim filtresi
         Row(
           children: [
