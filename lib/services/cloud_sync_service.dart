@@ -18,6 +18,11 @@ class CloudSyncService extends ChangeNotifier {
   CloudSyncService(this._music) {
     _music.onCloudRelevantStateChanged = _schedulePush;
     _music.onFetchCloudAudioFile = fetchCommunityAudioFile;
+    _music.onTrackPlayed = (track) {
+      if (track.isUserUploaded) {
+        incrementCommunityPlayCount(track.id);
+      }
+    };
     _init();
   }
 
@@ -437,6 +442,15 @@ class CloudSyncService extends ChangeNotifier {
     } catch (e) {
       debugPrint('Topluluk parçası güncelleme hatası: $e');
     }
+  }
+
+  Future<void> incrementCommunityPlayCount(String trackId) async {
+    if (!_firebaseAvailable || _user == null) return;
+    try {
+      await FirebaseFirestore.instance.collection('community_tracks').doc(trackId).update({
+        'plays': FieldValue.increment(1),
+      });
+    } catch (_) {}
   }
 
   @override

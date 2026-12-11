@@ -201,6 +201,7 @@ class MusicProvider extends ChangeNotifier {
 
   VoidCallback? onCloudRelevantStateChanged;
   Future<String?> Function(String trackId)? onFetchCloudAudioFile;
+  void Function(Track track)? onTrackPlayed;
 
   List<Track> get tracks => _tracks;
   List<Playlist> get playlists => _playlists;
@@ -558,6 +559,7 @@ class MusicProvider extends ChangeNotifier {
     _position = Duration.zero;
     _duration = Duration(seconds: track.durationSec);
     _tracks[idx] = track.copyWith(plays: track.plays + 1);
+    onTrackPlayed?.call(track);
     _recentlyPlayedIds = [
       id,
       ..._recentlyPlayedIds.where((item) => item != id),

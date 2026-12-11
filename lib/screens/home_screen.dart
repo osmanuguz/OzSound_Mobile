@@ -1239,6 +1239,82 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 18),
+        // Stüdyo Dinlenme & Etkileşim Grafiği
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: surface,
+            border: Border.all(color: border),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Dinlenme & Etkileşim Grafiği',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg),
+                  ),
+                  Text('İlk 5', style: TextStyle(fontSize: 11, color: muted)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ...(() {
+                final top = List<Track>.from(music.tracks)
+                  ..sort((a, b) => b.plays.compareTo(a.plays));
+                final slice = top.take(5).toList();
+                final maxPlays = slice.isEmpty
+                    ? 1
+                    : slice.map((t) => t.plays).reduce((a, b) => a > b ? a : b);
+                return slice.map((t) {
+                  final frac = (t.plays / (maxPlays > 0 ? maxPlays : 1)).clamp(0.06, 1.0);
+                  final rate = t.plays > 0
+                      ? ((t.likes / t.plays) * 100).toStringAsFixed(1)
+                      : '0.0';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                t.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${t.plays} · %$rate',
+                              style: TextStyle(fontSize: 11, color: muted),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: frac,
+                            minHeight: 6,
+                            backgroundColor: border,
+                            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFF5500)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                });
+              })(),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
         Text(
           'Yüklediğin Parçalar (${userTracks.length})',
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: fg),
