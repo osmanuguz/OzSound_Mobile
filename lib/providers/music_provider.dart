@@ -13,136 +13,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/music_models.dart';
 
-final List<Track> kInitialTracks = [
-  Track(
-    id: 'hd-1',
-    title: 'Gece Sürüşü (HD Audio)',
-    artist: 'SoundHelix (Telifsiz)',
-    genre: 'Indie / Alternatif',
-    durationSec: 372,
-    plays: 3420,
-    likes: 618,
-    assetPath: 'assets/audio/gece_surusu.mp3',
-    album: 'Gece Kayıtları EP',
-    tags: const ['gece', 'atmos', 'enstrümantal'],
-    description:
-        'Telif haksız (Royalty-Free) tam kaliteli MP3 ses testi — 3D Atmos ve Bas modlarıyla deneyin.',
-    waveform: generateWaveform('gece-surusu-hd'),
-    comments: const [
-      TrackComment(
-        id: 'c-hd1',
-        author: 'Osman',
-        text: 'Kulaklıkla 3D Atmos modunu açınca sahne genişliği hemen fark ediliyor.',
-        timestampSec: 42,
-        createdAt: 'Az önce',
-      ),
-    ],
-    createdAt: '2026-12-09',
-  ),
-  Track(
-    id: 'hd-2',
-    title: 'Şehir Ritmi (HD Audio)',
-    artist: 'SoundHelix (Telifsiz)',
-    genre: 'Lo-Fi / Beat',
-    durationSec: 425,
-    plays: 2910,
-    likes: 504,
-    assetPath: 'assets/audio/sehir_ritmi.mp3',
-    album: 'Gece Kayıtları EP',
-    tags: const ['lofi', 'odak', 'beat'],
-    description:
-        'Telif haksız (Royalty-Free) ritmik enstrümantal parça — 0.85x Slowed moduyla harika gider.',
-    waveform: generateWaveform('sehir-ritmi-hd'),
-    comments: const [],
-    createdAt: '2026-12-09',
-  ),
-  Track(
-    id: 'hd-3',
-    title: 'Elektronik Ufuk (HD Audio)',
-    artist: 'SoundHelix (Telifsiz)',
-    genre: 'Türkçe Pop',
-    durationSec: 325,
-    plays: 2540,
-    likes: 432,
-    assetPath: 'assets/audio/elektronik_ufuk.mp3',
-    album: 'Elektronik Seçkiler',
-    tags: const ['elektronik', 'canlı', 'enerjik'],
-    description:
-        'Telif haksız (Royalty-Free) yüksek dinamikli elektronik parça — Konser modu testi için ideal.',
-    waveform: generateWaveform('elektronik-ufuk-hd'),
-    comments: const [],
-    createdAt: '2026-12-09',
-  ),
-  Track(
-    id: 'tr-1',
-    title: 'Boğazda Gece Yarısı',
-    artist: 'Kuzey & Vera',
-    genre: 'Indie / Alternatif',
-    durationSec: 194,
-    plays: 1420,
-    likes: 286,
-    assetPath: 'assets/audio/gece_surusu.mp3',
-    description: 'İstanbul sahilinden ilham alan bağımsız synth-indie tekli.',
-    lyrics:
-        'Işıklar suya düşerken sessizce\nDalgalar fısıldar adını bu gece\nUzaklarda bir vapur düdüğü çalar\nŞehir uyur ama şarkımız yaşar...',
-    waveform: generateWaveform('bogazda-gece-yarisi'),
-    comments: const [
-      TrackComment(
-        id: 'c-1',
-        author: 'Selin',
-        text: 'Nakarat geçişi efsane olmuş, gece yürüyüşü listeme ekledim!',
-        timestampSec: 48,
-        createdAt: '2 saat önce',
-      ),
-    ],
-    createdAt: '2026-12-08',
-  ),
-  Track(
-    id: 'tr-2',
-    title: 'Kadıköy Lo-Fi Yağmuru',
-    artist: 'BeatByMert',
-    genre: 'Lo-Fi / Beat',
-    durationSec: 162,
-    plays: 2185,
-    likes: 412,
-    assetPath: 'assets/audio/sehir_ritmi.mp3',
-    description: 'Kod yazarken veya ders çalışırken dinlemek için sıcak analog beat.',
-    waveform: generateWaveform('kadikoy-lofi'),
-    comments: const [
-      TrackComment(
-        id: 'c-2',
-        author: 'Kerem',
-        text: 'Vize haftası kurtarıcısı, eline sağlık!',
-        timestampSec: 25,
-        createdAt: '5 saat önce',
-      ),
-    ],
-    createdAt: '2026-12-07',
-  ),
-  Track(
-    id: 'tr-3',
-    title: 'Bozkırın Rüzgarı',
-    artist: 'Anadolu Ekspres',
-    genre: 'Anadolu Rock',
-    durationSec: 228,
-    plays: 1890,
-    likes: 354,
-    assetPath: 'assets/audio/elektronik_ufuk.mp3',
-    description: 'Modern gitar tonlarıyla harmanlanmış psikedelik Anadolu rock.',
-    lyrics:
-        'Yollar uzun, dağlar dumanlı\nGönlümde bir türkü yanar sevdalı\nRüzgar eser bozkırın üzerinden\nSesimiz yankılanır gecelerden...',
-    waveform: generateWaveform('bozkirin-ruzgari'),
-    comments: const [],
-    createdAt: '2026-12-06',
-  ),
-];
+final List<Track> kInitialTracks = [];
 
 final List<Playlist> kInitialPlaylists = [
   const Playlist(
     id: 'pl-1',
-    name: 'Gece Kodlama & Odak',
-    trackIds: ['tr-1', 'tr-2'],
-    createdAt: '2026-12-08',
+    name: 'Favorilerim',
+    trackIds: [],
+    createdAt: '2026-12-14',
   ),
 ];
 
@@ -168,7 +46,7 @@ class MusicProvider extends ChangeNotifier {
     }
   }
 
-  static const _storageKey = 'ozsound_mobile_state_v1';
+  static const _storageKey = 'ozsound_mobile_state_v2';
 
   final bool _enableAudio;
   AudioPlayer? _player;
@@ -178,7 +56,7 @@ class MusicProvider extends ChangeNotifier {
 
   List<Track> _tracks = List<Track>.from(kInitialTracks);
   List<Playlist> _playlists = List<Playlist>.from(kInitialPlaylists);
-  List<String> _followedArtists = ['Kuzey & Vera'];
+  List<String> _followedArtists = [];
   List<String> _recentlyPlayedIds = [];
   List<String> _upNextIds = [];
   Map<String, String> _offlinePaths = {};
@@ -188,7 +66,7 @@ class MusicProvider extends ChangeNotifier {
     'bio': 'OzSound üzerinde müzik dinleyen ve paylaşan bağımsız sanatçı.',
   };
 
-  String? _activeTrackId = kInitialTracks.first.id;
+  String? _activeTrackId;
   bool _isPlaying = false;
   bool _shuffle = false;
   bool _repeatOne = false;
@@ -201,7 +79,7 @@ class MusicProvider extends ChangeNotifier {
   SpatialMode _spatialMode = SpatialMode.standard;
   int? _sleepMinutesLeft;
   Duration _position = Duration.zero;
-  Duration _duration = Duration(seconds: kInitialTracks.first.durationSec);
+  Duration _duration = Duration.zero;
   int? _loopASec;
   int? _loopBSec;
 
@@ -545,6 +423,10 @@ class MusicProvider extends ChangeNotifier {
 
     final fresh = communityTracks.where((t) => !existingIds.contains(t.id)).toList();
     _tracks = [...fresh, ...updatedExisting];
+    if (_activeTrackId == null && _tracks.isNotEmpty) {
+      _activeTrackId = _tracks.first.id;
+      _duration = Duration(seconds: _tracks.first.durationSec);
+    }
     notifyListeners();
   }
 
