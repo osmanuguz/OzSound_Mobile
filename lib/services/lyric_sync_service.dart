@@ -8,11 +8,14 @@ bool hasTimedLyrics(String? lyrics, {int? durationSec}) {
   final matches =
       RegExp(r'^\s*\[(\d{1,2}):(\d{2}(?:\.\d+)?)\]', multiLine: true).allMatches(lyrics).toList();
   if (matches.isEmpty) return false;
-  if (durationSec != null && durationSec > 10) {
-    for (final m in matches) {
-      final sec = int.parse(m.group(1)!) * 60.0 + double.parse(m.group(2)!);
-      if (sec > durationSec + 2) return false;
-    }
+  final counts = <int, int>{};
+  for (final m in matches) {
+    final sec = int.parse(m.group(1)!) * 60.0 + double.parse(m.group(2)!);
+    if (durationSec != null && durationSec > 10 && sec > durationSec + 2) return false;
+    final key = sec.round();
+    final next = (counts[key] ?? 0) + 1;
+    if (next >= 3) return false;
+    counts[key] = next;
   }
   return true;
 }

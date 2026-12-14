@@ -294,7 +294,7 @@ class CloudSyncService extends ChangeNotifier {
             comments: const [],
             createdAt: d['createdAt']?.toString() ?? '2026-12-10',
             isUserUploaded: true,
-            hasCloudAudio: d['hasCloudAudio'] == true,
+            hasCloudAudio: d['hasCloudAudio'] == true || ((d['chunkCount'] as num?)?.toInt() ?? 0) > 0,
             ownerUid: d['uid']?.toString(),
           );
         }).toList();
