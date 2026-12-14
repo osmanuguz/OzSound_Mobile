@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
@@ -120,7 +121,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          'Şu An Çalıyor',
+          AppStrings.of(music.lang, 'nowPlaying'),
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: muted),
         ),
         centerTitle: true,
@@ -150,7 +151,9 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
           TextButton(
             onPressed: () => setState(() => _showLyrics = !_showLyrics),
             child: Text(
-              _showLyrics ? 'Kapak' : 'Sözler',
+              _showLyrics
+                  ? AppStrings.of(music.lang, 'cover')
+                  : AppStrings.of(music.lang, 'lyrics'),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -213,7 +216,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                           Row(
                             children: [
                               Text(
-                                'ZAMANLI SÖZLER',
+                                AppStrings.of(music.lang, 'timedLyrics'),
                                 style: TextStyle(
                                   fontSize: 11,
                                   letterSpacing: 1.0,
@@ -618,7 +621,9 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                       color: music.loopASec != null ? const Color(0xFFFF5500) : muted,
                     ),
                     label: Text(
-                      music.loopASec != null ? 'A: ${formatTime(music.loopASec!)}' : 'A Noktası',
+                      music.loopASec != null
+                          ? 'A: ${formatTime(music.loopASec!)}'
+                          : AppStrings.of(music.lang, 'pointA'),
                       style: TextStyle(
                         fontSize: 11,
                         color: music.loopASec != null ? const Color(0xFFFF5500) : fg,
@@ -644,7 +649,9 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                       minimumSize: Size.zero,
                     ),
                     child: Text(
-                      music.loopBSec != null ? 'B: ${formatTime(music.loopBSec!)}' : 'B Noktası',
+                      music.loopBSec != null
+                          ? 'B: ${formatTime(music.loopBSec!)}'
+                          : AppStrings.of(music.lang, 'pointB'),
                       style: TextStyle(
                         fontSize: 11,
                         color: music.loopBSec != null ? Colors.white : fg,
@@ -654,7 +661,10 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                   if (music.loopASec != null || music.loopBSec != null)
                     TextButton(
                       onPressed: music.clearLoop,
-                      child: Text('Temizle', style: TextStyle(fontSize: 11, color: muted)),
+                      child: Text(
+                        AppStrings.of(music.lang, 'clear'),
+                        style: TextStyle(fontSize: 11, color: muted),
+                      ),
                     ),
                   OutlinedButton.icon(
                     onPressed: () {
@@ -686,7 +696,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
 
               // 3D Atmos / Uzamsal Ses Modu
               Text(
-                'SES PROFİLİ',
+                music.lang == 'en' ? 'SOUND PROFILE' : 'SES PROFİLİ',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -726,7 +736,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'ÇALMA HIZI',
+                          music.lang == 'en' ? 'PLAYBACK SPEED' : 'ÇALMA HIZI',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -773,7 +783,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        'UYKU ZAMANLAYICISI',
+                        music.lang == 'en' ? 'SLEEP TIMER' : 'UYKU ZAMANLAYICISI',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -784,11 +794,23 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                       const SizedBox(height: 8),
                       PopupMenuButton<int?>(
                         onSelected: (val) => music.setSleepTimer(val == 0 ? null : val),
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 0, child: Text('Kapalı')),
-                          PopupMenuItem(value: 15, child: Text('15 dakika')),
-                          PopupMenuItem(value: 30, child: Text('30 dakika')),
-                          PopupMenuItem(value: 60, child: Text('60 dakika')),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 0,
+                            child: Text(music.lang == 'en' ? 'Off' : 'Kapalı'),
+                          ),
+                          PopupMenuItem(
+                            value: 15,
+                            child: Text(music.lang == 'en' ? '15 min' : '15 dakika'),
+                          ),
+                          PopupMenuItem(
+                            value: 30,
+                            child: Text(music.lang == 'en' ? '30 min' : '30 dakika'),
+                          ),
+                          PopupMenuItem(
+                            value: 60,
+                            child: Text(music.lang == 'en' ? '60 min' : '60 dakika'),
+                          ),
                         ],
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -814,8 +836,8 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                               const SizedBox(width: 6),
                               Text(
                                 music.sleepMinutesLeft != null
-                                    ? '${music.sleepMinutesLeft} dk'
-                                    : 'Kapalı',
+                                    ? '${music.sleepMinutesLeft} ${music.lang == 'en' ? 'min' : 'dk'}'
+                                    : (music.lang == 'en' ? 'Off' : 'Kapalı'),
                                 style: TextStyle(fontSize: 12, color: fg),
                               ),
                             ],

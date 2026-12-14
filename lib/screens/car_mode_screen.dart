@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 
@@ -42,13 +43,13 @@ class CarModeScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.directions_car_rounded, color: Color(0xFFFF5500), size: 22),
-                      SizedBox(width: 8),
+                      const Icon(Icons.directions_car_rounded, color: Color(0xFFFF5500), size: 22),
+                      const SizedBox(width: 8),
                       Text(
-                        'SÜRÜŞ MODU',
-                        style: TextStyle(
+                        AppStrings.of(music.lang, 'carMode'),
+                        style: const TextStyle(
                           color: Color(0xFFFF5500),
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -60,9 +61,10 @@ class CarModeScreen extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close_rounded, size: 20, color: Colors.white),
-                    label: const Text(
-                      'Çıkış',
-                      style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                    label: Text(
+                      AppStrings.of(music.lang, 'exit'),
+                      style: const TextStyle(
+                          color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
                     ),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: Color(0xFF333333)),
@@ -189,7 +191,9 @@ class CarModeScreen extends StatelessWidget {
                     size: 24,
                   ),
                   label: Text(
-                    track.likedByMe ? 'Beğenildi' : 'Beğen',
+                    track.likedByMe
+                        ? AppStrings.of(music.lang, 'liked')
+                        : AppStrings.of(music.lang, 'like'),
                     style: TextStyle(
                       color: track.likedByMe ? const Color(0xFFFF5500) : Colors.white,
                       fontSize: 16,
