@@ -333,6 +333,83 @@ class CloudSyncService extends ChangeNotifier {
     }
   }
 
+  /// Yayın öncesi tam hazırlık: 1) Ses parçaları 2) Gemini söz senkronu (bekler) 3) Yayına alma
+  Future<Track> prepareAndPublishTrack(
+    Track track, {
+    void Function(String status)? onStatus,
+  }) async {
+    if (!_firebaseAvailable || _user == null) return track;
+
+    var hasCloudAudio = false;
+    var chunkCount = 0;
+
+    onStatus?.call('1/3 · Ses dosyası buluta hazırlanıyor...');
+    if (track.filePath != null && track.filePath!.isNotEmpty) {
+      final file = File(track.filePath!);
+      if (file.existsSync()) {
+        final bytes = await file.readAsBytes();
+        if (bytes.isNotEmpty && bytes.length <= 12 * 1024 * 1024) {
+          final b64 = base64Encode(bytes);
+          const chunkSize = 500000;
+          chunkCount = (b64.length / chunkSize).ceil();
+          final trackDoc =
+              FirebaseFirestore.instance.collection('community_tracks').doc(track.id);
+          for (var i = 0; i < chunkCount; i++) {
+            final start = i * chunkSize;
+            final end = (start + chunkSize > b64.length) ? b64.length : start + chunkSize;
+            await trackDoc
+                .collection('audio_chunks')
+                .doc(i.toString().padLeft(4, '0'))
+                .set({
+              'index': i,
+              'data': b64.substring(start, end),
+              'mime': 'audio/mpeg',
+            });
+          }
+          hasCloudAudio = true;
+        }
+      }
+    }
+
+    var finalTrack = track;
+    if (track.lyrics != null &&
+        track.lyrics!.trim().isNotEmpty &&
+        !hasTimedLyrics(track.lyrics, durationSec: track.durationSec)) {
+      onStatus?.call('2/3 · Gemini şarkıyı dinleyip sözleri senkronize ediyor (~45 sn)...');
+      final syncedLrc = await requestGeminiLyricSync(
+        trackId: track.id,
+        lyrics: track.lyrics,
+        durationSec: track.durationSec,
+      );
+      finalTrack = finalTrack.copyWith(lyrics: syncedLrc);
+      _autoSyncedLyricIds.add(track.id);
+    }
+
+    onStatus?.call('3/3 · Senkronize parça yayınlanıyor...');
+    await FirebaseFirestore.instance.collection('community_tracks').doc(finalTrack.id).set({
+      'title': finalTrack.title,
+      'artist': finalTrack.artist,
+      'genre': finalTrack.genre,
+      'durationSec': finalTrack.durationSec,
+      'plays': finalTrack.plays,
+      'likes': finalTrack.likes,
+      'audioUrl': './audio/gece_surusu.mp3',
+      'hasCloudAudio': hasCloudAudio,
+      'chunkCount': chunkCount,
+      'coverImageUrl': finalTrack.coverImageUrl ?? '',
+      'lyrics': finalTrack.lyrics ?? '',
+      'album': finalTrack.album ?? '',
+      'tags': finalTrack.tags,
+      'description': finalTrack.description,
+      'waveform': finalTrack.waveform,
+      'uid': _user!.uid,
+      'createdAt': finalTrack.createdAt,
+      'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+    });
+
+    return finalTrack;
+  }
+
   Future<void> publishCommunityTrack(Track track) async {
     if (!_firebaseAvailable || _user == null) return;
     try {

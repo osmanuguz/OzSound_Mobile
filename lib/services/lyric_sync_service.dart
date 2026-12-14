@@ -23,6 +23,7 @@ bool hasTimedLyrics(String? lyrics, {int? durationSec}) {
 Future<String> requestGeminiLyricSync({
   required String trackId,
   String? lyrics,
+  int? durationSec,
 }) async {
   final client = HttpClient();
   client.connectionTimeout = const Duration(seconds: 20);
@@ -32,6 +33,7 @@ Future<String> requestGeminiLyricSync({
     req.add(utf8.encode(jsonEncode({
       'trackId': trackId,
       if (lyrics != null && lyrics.trim().isNotEmpty) 'lyrics': lyrics,
+      if (durationSec != null && durationSec > 0) 'durationSec': durationSec,
     })));
     final res = await req.close().timeout(const Duration(seconds: 180));
     final body = await res.transform(utf8.decoder).join();

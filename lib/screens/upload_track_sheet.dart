@@ -24,6 +24,9 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
   String? _filePath;
   String? _fileName;
   String? _coverDataUrl;
+  bool _submitting = false;
+  String _prepStatus = '';
+  String? _prepError;
 
   @override
   void dispose() {
@@ -66,7 +69,7 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
     });
   }
 
-  void _publish() {
+  Future<void> _publish() async {
     final title = _titleCtrl.text.trim();
     final artist = _artistCtrl.text.trim();
     if (title.isEmpty || artist.isEmpty) return;
@@ -92,34 +95,52 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
     );
 
     final cloud = context.read<CloudSyncService>();
+    final music = context.read<MusicProvider>();
     final messenger = ScaffoldMessenger.of(context);
-    context.read<MusicProvider>().publishTrack(track);
-    Navigator.of(context).pop();
 
     if (cloud.user == null) {
+      music.publishTrack(track);
+      Navigator.of(context).pop();
       messenger.showSnackBar(
         const SnackBar(
           content: Text(
-            'Parça cihaza eklendi. Linkten herkesin dinleyebilmesi için Google ile giriş yapın.',
+            'Parça cihaza eklendi. Linkten herkesin dinleyebilmesi ve Gemini eşitlemesi için Google ile giriş yapın.',
           ),
           duration: Duration(seconds: 3),
         ),
       );
-    } else {
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _prepError = null;
+      _prepStatus = 'Hazırlık başlatılıyor...';
+    });
+
+    try {
+      final finalTrack = await cloud.prepareAndPublishTrack(
+        track,
+        onStatus: (msg) {
+          if (mounted) setState(() => _prepStatus = msg);
+        },
+      );
+      music.publishTrack(finalTrack);
+      if (!mounted) return;
+      Navigator.of(context).pop();
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Parça buluta yükleniyor...'),
+          content: Text('Parça senkronize edilip yayınlandı!'),
           duration: Duration(seconds: 2),
         ),
       );
-      cloud.publishCommunityTrack(track).then((_) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Parça buluta yüklendi — linkten herkes dinleyebilir!'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _prepError = 'Hazırlık sırasında hata oluştu: $e';
+          _submitting = false;
+        });
+      }
     }
   }
 
@@ -154,7 +175,7 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
                   ),
                   IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _submitting ? null : () => Navigator.of(context).pop(),
                     icon: Icon(Icons.close, size: 20, color: muted),
                   ),
                 ],
@@ -271,16 +292,63 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+              if (_submitting && _prepStatus.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF5500).withValues(alpha: 0.12),
+                    border: Border.all(color: const Color(0xFFFF5500).withValues(alpha: 0.4)),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFFFF5500),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _prepStatus,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFFF5500),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (_prepError != null)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withValues(alpha: 0.12),
+                    border: Border.all(color: Colors.red.withValues(alpha: 0.4)),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    _prepError!,
+                    style: const TextStyle(fontSize: 12, color: Colors.redAccent),
+                  ),
+                ),
               FilledButton(
-                onPressed: _publish,
+                onPressed: _submitting ? null : _publish,
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFFFF5500),
                   padding: const EdgeInsets.symmetric(vertical: 13),
                 ),
-                child: const Text(
-                  'Yayınla',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+                child: Text(
+                  _submitting ? 'Hazırlanıyor...' : 'Yayınla',
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
                 ),
               ),
             ],
