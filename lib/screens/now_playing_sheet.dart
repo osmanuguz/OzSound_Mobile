@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -6,68 +8,11 @@ import '../l10n/app_strings.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
+import '../utils/timed_lyrics.dart';
+import '../widgets/apple_lyrics_line.dart';
 import '../widgets/waveform_bars.dart';
 import 'car_mode_screen.dart';
 import 'story_share_sheet.dart';
-
-class _TimedLyricLine {
-  const _TimedLyricLine(this.timeSec, this.text);
-  final int timeSec;
-  final String text;
-}
-
-String _formatLrcTag(int sec) {
-  final s = sec < 0 ? 0 : sec;
-  final mm = (s ~/ 60).toString().padLeft(2, '0');
-  final ss = (s % 60).toString().padLeft(2, '0');
-  return '[$mm:$ss]';
-}
-
-List<_TimedLyricLine> _parseTimedLyrics(String? raw, int durationSec) {
-  if (raw == null || raw.trim().isEmpty) return const [];
-  final rawLines = raw
-      .split('\n')
-      .map((l) => l.trim())
-      .where((l) => l.isNotEmpty)
-      .toList();
-  if (rawLines.isEmpty) return const [];
-
-  final tsRegex = RegExp(r'^\[(\d{1,2}):(\d{2})(?:\.\d+)?\]\s*(.*)$');
-  final hasTs = rawLines.any((l) => tsRegex.hasMatch(l));
-
-  if (hasTs) {
-    final result = <_TimedLyricLine>[];
-    var lastSec = 0;
-    for (final line in rawLines) {
-      final m = tsRegex.firstMatch(line);
-      if (m != null) {
-        lastSec = int.parse(m.group(1)!) * 60 + int.parse(m.group(2)!);
-        final text = (m.group(3) ?? '').trim();
-        if (text.isNotEmpty) result.add(_TimedLyricLine(lastSec, text));
-      } else {
-        result.add(_TimedLyricLine(lastSec, line));
-      }
-    }
-    return result;
-  }
-
-  // Intro/outro payı + satır uzunluğu ağırlıklı akıllı dağılım
-  final totalDur = durationSec > rawLines.length * 3 ? durationSec : rawLines.length * 3;
-  final introSec = (totalDur * 0.06).floor().clamp(0, 12);
-  final outroSec = (totalDur * 0.05).floor().clamp(0, 10);
-  final usableDur = (totalDur - introSec - outroSec).clamp(rawLines.length * 2, totalDur);
-  final weights = rawLines.map((l) => l.length < 8 ? 8 : l.length).toList();
-  final totalWeight = weights.fold<int>(0, (a, b) => a + b);
-
-  double acc = introSec.toDouble();
-  final result = <_TimedLyricLine>[];
-  for (var i = 0; i < rawLines.length; i++) {
-    final sec = acc.round().clamp(0, durationSec > 0 ? durationSec - 1 : acc.round());
-    result.add(_TimedLyricLine(sec, rawLines[i]));
-    acc += (weights[i] / totalWeight) * usableDur;
-  }
-  return result;
-}
 
 class NowPlayingSheet extends StatefulWidget {
   const NowPlayingSheet({super.key});
@@ -79,7 +24,7 @@ class NowPlayingSheet extends StatefulWidget {
 class _NowPlayingSheetState extends State<NowPlayingSheet> {
   bool _showLyrics = false;
   bool _syncMode = false;
-  List<_TimedLyricLine> _draftLines = [];
+  List<TimedLyricLine> _draftLines = [];
   int _stampCursor = 0;
   int _lastScrolledIdx = -1;
   String? _lastTrackId;
@@ -179,16 +124,11 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                       _stampCursor = 0;
                       _lastScrolledIdx = -1;
                     }
-                    final parsed = _parseTimedLyrics(track.lyrics, totalSec);
-                    final timedLines = _syncMode ? _draftLines : parsed;
-                    var activeIdx = -1;
-                    for (var i = 0; i < timedLines.length; i++) {
-                      if (currentSec >= timedLines[i].timeSec) {
-                        activeIdx = i;
-                      } else {
-                        break;
-                      }
-                    }
+                    final parsedRaw = parseRawTimedLyrics(track.lyrics, totalSec);
+                    final parsedDisplay = parseTimedLyricsWithInterludes(track.lyrics, totalSec);
+                    final timedLines = _syncMode ? _draftLines : parsedDisplay;
+                    final currentDouble = music.position.inMilliseconds / 1000.0;
+                    final activeIdx = getActiveLyricIndex(timedLines, currentDouble);
                     if (!_syncMode && activeIdx >= 0 && activeIdx != _lastScrolledIdx) {
                       _lastScrolledIdx = activeIdx;
                       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -241,7 +181,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                 OutlinedButton.icon(
                                   onPressed: () {
                                     setState(() {
-                                      _draftLines = List<_TimedLyricLine>.from(parsed);
+                                      _draftLines = List<TimedLyricLine>.from(parsedRaw);
                                       _stampCursor = 0;
                                       _syncMode = true;
                                     });
@@ -262,9 +202,10 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                 InkWell(
                                   onTap: () => setState(() {
                                     _draftLines = _draftLines
-                                        .map((l) => _TimedLyricLine(
-                                              (l.timeSec - 1).clamp(0, totalSec > 0 ? totalSec - 1 : 0),
-                                              l.text,
+                                        .map((l) => TimedLyricLine(
+                                              timeSec: (l.timeSec - 1).clamp(0.0, totalSec > 0 ? (totalSec - 1).toDouble() : 0.0),
+                                              endSec: l.endSec,
+                                              text: l.text,
                                             ))
                                         .toList();
                                   }),
@@ -276,9 +217,10 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                 InkWell(
                                   onTap: () => setState(() {
                                     _draftLines = _draftLines
-                                        .map((l) => _TimedLyricLine(
-                                              (l.timeSec + 1).clamp(0, totalSec > 0 ? totalSec - 1 : 0),
-                                              l.text,
+                                        .map((l) => TimedLyricLine(
+                                              timeSec: (l.timeSec + 1).clamp(0.0, totalSec > 0 ? (totalSec - 1).toDouble() : 0.0),
+                                              endSec: l.endSec,
+                                              text: l.text,
                                             ))
                                         .toList();
                                   }),
@@ -291,7 +233,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                 FilledButton(
                                   onPressed: () {
                                     final formatted = _draftLines
-                                        .map((l) => '${_formatLrcTag(l.timeSec)} ${l.text}')
+                                        .map((l) => '${formatLrcTag(l.timeSec)} ${l.text}')
                                         .join('\n');
                                     music.updateTrackLyrics(track.id, formatted);
                                     context
@@ -342,9 +284,10 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                   FilledButton(
                                     onPressed: () {
                                       setState(() {
-                                        _draftLines[_stampCursor] = _TimedLyricLine(
-                                          currentSec,
-                                          _draftLines[_stampCursor].text,
+                                        _draftLines[_stampCursor] = TimedLyricLine(
+                                          timeSec: currentDouble,
+                                          endSec: _draftLines[_stampCursor].endSec,
+                                          text: _draftLines[_stampCursor].text,
                                         );
                                         if (_stampCursor < _draftLines.length - 1) {
                                           _stampCursor++;
@@ -378,29 +321,61 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                     itemBuilder: (_, idx) {
                                       final line = timedLines[idx];
                                       final isActive = _syncMode ? idx == _stampCursor : idx == activeIdx;
+                                      final isPast = !_syncMode && activeIdx >= 0 && idx < activeIdx;
+                                      final lineProgress = isActive
+                                          ? ((currentDouble - line.timeSec) /
+                                                  ((line.endSec - line.timeSec).clamp(0.4, 9999.0)))
+                                              .clamp(0.0, 1.0)
+                                          : (isPast ? 1.0 : 0.0);
+
+                                      if (line.isInterlude && !_syncMode) {
+                                        return InkWell(
+                                          onTap: () => music.seek(
+                                            Duration(milliseconds: (line.timeSec * 1000).round()),
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 10,
+                                            ),
+                                            child: InterludeDots(
+                                              isActive: isActive,
+                                              progress: lineProgress,
+                                              color: fg,
+                                            ),
+                                          ),
+                                        );
+                                      }
+
                                       return InkWell(
                                         onTap: () {
                                           if (_syncMode) {
                                             setState(() {
-                                              _draftLines[idx] = _TimedLyricLine(currentSec, line.text);
+                                              _draftLines[idx] = TimedLyricLine(
+                                                timeSec: currentDouble,
+                                                endSec: line.endSec,
+                                                text: line.text,
+                                              );
                                               _stampCursor = (idx + 1).clamp(0, _draftLines.length - 1);
                                             });
                                           } else {
-                                            music.seek(Duration(seconds: line.timeSec));
+                                            music.seek(
+                                              Duration(milliseconds: (line.timeSec * 1000).round()),
+                                            );
                                           }
                                         },
-                                        borderRadius: BorderRadius.circular(6),
+                                        borderRadius: BorderRadius.circular(8),
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 8,
-                                            vertical: 6,
+                                            vertical: 8,
                                           ),
-                                          margin: const EdgeInsets.only(bottom: 2),
+                                          margin: const EdgeInsets.only(bottom: 4),
                                           decoration: BoxDecoration(
-                                            color: isActive
+                                            color: (_syncMode && isActive)
                                                 ? const Color(0xFFFF5500).withValues(alpha: 0.12)
                                                 : Colors.transparent,
-                                            border: isActive
+                                            border: (_syncMode && isActive)
                                                 ? const Border(
                                                     left: BorderSide(
                                                       color: Color(0xFFFF5500),
@@ -413,31 +388,42 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                             crossAxisAlignment: CrossAxisAlignment.baseline,
                                             textBaseline: TextBaseline.alphabetic,
                                             children: [
-                                              Text(
-                                                formatTime(line.timeSec),
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontFamily: 'monospace',
-                                                  color: isActive
-                                                      ? const Color(0xFFFF5500)
-                                                      : muted,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 10),
-                                              Expanded(
-                                                child: Text(
-                                                  line.text,
+                                              if (_syncMode) ...[
+                                                Text(
+                                                  formatTime(line.timeSec.floor()),
                                                   style: TextStyle(
-                                                    fontSize: 15,
-                                                    height: 1.4,
-                                                    fontWeight: isActive
-                                                        ? FontWeight.w700
-                                                        : FontWeight.w400,
+                                                    fontSize: 11,
+                                                    fontFamily: 'monospace',
                                                     color: isActive
                                                         ? const Color(0xFFFF5500)
-                                                        : fg,
+                                                        : muted,
                                                   ),
                                                 ),
+                                                const SizedBox(width: 10),
+                                              ],
+                                              Expanded(
+                                                child: (isActive && !_syncMode)
+                                                    ? AppleLyricText(
+                                                        text: line.text,
+                                                        progress: lineProgress,
+                                                        color: fg,
+                                                        fontSize: 18,
+                                                      )
+                                                    : Text(
+                                                        line.text,
+                                                        style: TextStyle(
+                                                          fontSize: 16,
+                                                          height: 1.4,
+                                                          fontWeight: FontWeight.w600,
+                                                          color: (_syncMode && isActive)
+                                                              ? const Color(0xFFFF5500)
+                                                              : fg.withValues(
+                                                                  alpha: _syncMode
+                                                                      ? 0.85
+                                                                      : (isPast ? 0.34 : 0.42),
+                                                                ),
+                                                        ),
+                                                      ),
                                               ),
                                             ],
                                           ),
@@ -456,44 +442,84 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                   child: Builder(
                     builder: (_) {
                       final coverImg = decodeDataUrlImage(track.coverImageUrl);
-                      return Container(
-                        width: 240,
-                        height: 240,
-                        decoration: BoxDecoration(
-                          color: dark ? const Color(0xFF1C1C1C) : const Color(0xFF262626),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: border),
-                          image: coverImg != null
-                              ? DecorationImage(image: coverImg, fit: BoxFit.cover)
-                              : null,
-                        ),
-                        alignment: Alignment.center,
-                        child: coverImg == null
-                            ? Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    track.artist.length >= 2
-                                        ? track.artist.substring(0, 2).toUpperCase()
-                                        : track.artist.toUpperCase(),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 44,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 2,
-                                    ),
+                      return SizedBox(
+                        width: 276,
+                        height: 276,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            // Albüm kapağı çevresi ambiyans ışığı
+                            ImageFiltered(
+                              imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                              child: Opacity(
+                                opacity: 0.55,
+                                child: Container(
+                                  width: 244,
+                                  height: 244,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(28),
+                                    gradient: coverImg == null
+                                        ? const RadialGradient(
+                                            colors: [Color(0x88FF5500), Color(0x221C1C1C)],
+                                          )
+                                        : null,
+                                    image: coverImg != null
+                                        ? DecorationImage(image: coverImg, fit: BoxFit.cover)
+                                        : null,
                                   ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    track.genre,
-                                    style: const TextStyle(
-                                      color: Color(0xFFA3A3A3),
-                                      fontSize: 12,
-                                    ),
+                                ),
+                              ),
+                            ),
+                            Container(
+                              width: 236,
+                              height: 236,
+                              decoration: BoxDecoration(
+                                color: dark ? const Color(0xFF1C1C1C) : const Color(0xFF262626),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.12),
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.35),
+                                    blurRadius: 24,
+                                    offset: const Offset(0, 12),
                                   ),
                                 ],
-                              )
-                            : null,
+                                image: coverImg != null
+                                    ? DecorationImage(image: coverImg, fit: BoxFit.cover)
+                                    : null,
+                              ),
+                              alignment: Alignment.center,
+                              child: coverImg == null
+                                  ? Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          track.artist.length >= 2
+                                              ? track.artist.substring(0, 2).toUpperCase()
+                                              : track.artist.toUpperCase(),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 44,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 2,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          track.genre,
+                                          style: const TextStyle(
+                                            color: Color(0xFFA3A3A3),
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : null,
+                            ),
+                          ],
+                        ),
                       );
                     },
                   ),

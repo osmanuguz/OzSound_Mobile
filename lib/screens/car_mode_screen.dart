@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../l10n/app_strings.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
+import '../utils/timed_lyrics.dart';
+import '../widgets/apple_lyrics_line.dart';
 
 class CarModeScreen extends StatelessWidget {
   const CarModeScreen({super.key});
@@ -29,8 +31,19 @@ class CarModeScreen extends StatelessWidget {
     final totalSec = music.duration.inSeconds > 0
         ? music.duration.inSeconds
         : track.durationSec;
+    final currentDouble = music.position.inMilliseconds / 1000.0;
     final currentSec = music.position.inSeconds.clamp(0, totalSec);
     final progress = totalSec > 0 ? currentSec / totalSec : 0.0;
+    final timedLines = parseTimedLyricsWithInterludes(track.lyrics, totalSec);
+    final activeIdx = getActiveLyricIndex(timedLines, currentDouble);
+    final activeLine = activeIdx >= 0 ? timedLines[activeIdx] : null;
+    final nextLine =
+        (activeIdx >= 0 && activeIdx + 1 < timedLines.length) ? timedLines[activeIdx + 1] : null;
+    final lineProgress = activeLine == null
+        ? 0.0
+        : ((currentDouble - activeLine.timeSec) /
+                ((activeLine.endSec - activeLine.timeSec).clamp(0.4, 9999.0)))
+            .clamp(0.0, 1.0);
 
     return Scaffold(
       backgroundColor: const Color(0xFF080808),
@@ -112,7 +125,57 @@ class CarModeScreen extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 32),
+              if (activeLine != null) ...[
+                const SizedBox(height: 20),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF141414),
+                    border: Border.all(color: const Color(0xFF262626)),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    children: [
+                      if (activeLine.isInterlude)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: InterludeDots(
+                            isActive: true,
+                            progress: lineProgress,
+                            color: Colors.white,
+                            dotSize: 10,
+                            centered: true,
+                          ),
+                        )
+                      else
+                        AppleLyricText(
+                          text: activeLine.text,
+                          progress: lineProgress,
+                          color: Colors.white,
+                          fontSize: 20,
+                          centered: true,
+                        ),
+                      if (nextLine != null && !nextLine.isInterlude) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          nextLine.text,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF737373),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 24),
 
               // Kalın İlerleme Çubuğu
               ClipRRect(
