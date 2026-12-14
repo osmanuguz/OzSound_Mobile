@@ -10,7 +10,6 @@ import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../utils/timed_lyrics.dart';
 import '../widgets/apple_lyrics_line.dart';
-import '../widgets/waveform_bars.dart';
 import 'car_mode_screen.dart';
 import 'story_share_sheet.dart';
 
@@ -563,14 +562,21 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
 
               const SizedBox(height: 16),
 
-              WaveformBars(
-                peaks: track.waveform,
-                progress: progress,
-                darkMode: dark,
-                height: 44,
-                onSeekFraction: (frac) {
-                  music.seek(Duration(seconds: (frac * totalSec).round()));
-                },
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 7,
+                  activeTrackColor: const Color(0xFFFF5500),
+                  inactiveTrackColor: dark ? const Color(0xFF262626) : const Color(0xFFE5E5E5),
+                  thumbColor: const Color(0xFFFF5500),
+                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                ),
+                child: Slider(
+                  value: progress.clamp(0.0, 1.0),
+                  onChanged: (frac) {
+                    music.seek(Duration(seconds: (frac * totalSec).round()));
+                  },
+                ),
               ),
               const SizedBox(height: 6),
               Row(
