@@ -499,7 +499,7 @@ class CloudSyncService extends ChangeNotifier {
             t.isUserUploaded &&
             t.lyrics != null &&
             t.lyrics!.trim().isNotEmpty &&
-            !hasTimedLyrics(t.lyrics) &&
+            !hasTimedLyrics(t.lyrics, durationSec: t.durationSec) &&
             !_autoSyncedLyricIds.contains(t.id))
         .toList();
     for (final track in pending) {

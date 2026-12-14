@@ -3,9 +3,18 @@ import 'dart:io';
 
 const String kLyricsSyncEndpoint = 'https://ozsound-api.vercel.app/api/sync-lyrics';
 
-bool hasTimedLyrics(String? lyrics) {
+bool hasTimedLyrics(String? lyrics, {int? durationSec}) {
   if (lyrics == null || lyrics.trim().isEmpty) return false;
-  return RegExp(r'^\s*\[\d{1,2}:\d{2}(?:\.\d+)?\]', multiLine: true).hasMatch(lyrics);
+  final matches =
+      RegExp(r'^\s*\[(\d{1,2}):(\d{2}(?:\.\d+)?)\]', multiLine: true).allMatches(lyrics).toList();
+  if (matches.isEmpty) return false;
+  if (durationSec != null && durationSec > 10) {
+    for (final m in matches) {
+      final sec = int.parse(m.group(1)!) * 60.0 + double.parse(m.group(2)!);
+      if (sec > durationSec + 2) return false;
+    }
+  }
+  return true;
 }
 
 Future<String> requestGeminiLyricSync({
