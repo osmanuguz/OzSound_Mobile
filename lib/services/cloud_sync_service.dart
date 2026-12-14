@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
+import 'lyric_sync_service.dart';
 
 enum CloudSyncStatus { idle, syncing, synced, error }
 
@@ -380,6 +381,18 @@ class CloudSyncService extends ChangeNotifier {
         'createdAt': track.createdAt,
         'createdAtMs': DateTime.now().millisecondsSinceEpoch,
       });
+
+      // Yeni yüklenen parçada söz varsa arka planda Gemini ile otomatik zamanla
+      if (track.lyrics != null &&
+          track.lyrics!.trim().isNotEmpty &&
+          !hasTimedLyrics(track.lyrics)) {
+        requestGeminiLyricSync(trackId: track.id, lyrics: track.lyrics).then((lrc) {
+          _music.updateTrackLyrics(track.id, lrc);
+          updateCommunityTrackLyrics(track.id, lrc);
+        }).catchError((Object err) {
+          debugPrint('Otomatik Gemini söz zamanlama uyarısı: $err');
+        });
+      }
     } catch (e) {
       debugPrint('Topluluk parçası yayınlama hatası: $e');
     }
