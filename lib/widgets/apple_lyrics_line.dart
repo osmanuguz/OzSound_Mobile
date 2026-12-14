@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Apple Music tarzı harf harf hafifçe yukarı çıkarak parlayan şarkı sözü satırı
+/// Apple Music tarzı kelime kelime hafifçe yukarı çıkarak parlayan şarkı sözü satırı
 class AppleLyricText extends StatelessWidget {
   const AppleLyricText({
     super.key,
@@ -19,21 +19,23 @@ class AppleLyricText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chars = text.split('');
-    final total = chars.isEmpty ? 1 : chars.length;
+    final words = text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final total = words.isEmpty ? 1 : words.length;
 
     return Wrap(
+      spacing: 6,
+      runSpacing: 2,
       alignment: centered ? WrapAlignment.center : WrapAlignment.start,
       crossAxisAlignment: WrapCrossAlignment.center,
-      children: List.generate(chars.length, (i) {
+      children: List.generate(words.length, (i) {
         final ratio = i / total;
         final lit = progress >= ratio;
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
-          transform: Matrix4.translationValues(0, lit ? -2.2 : 0, 0),
+          transform: Matrix4.translationValues(0, lit ? -2.5 : 0, 0),
           child: Text(
-            chars[i],
+            words[i],
             style: TextStyle(
               fontSize: fontSize,
               fontWeight: FontWeight.w700,
