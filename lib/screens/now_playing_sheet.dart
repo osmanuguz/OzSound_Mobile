@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
-import '../services/lyric_sync_service.dart';
 import '../widgets/waveform_bars.dart';
 import 'car_mode_screen.dart';
 import 'story_share_sheet.dart';
@@ -79,7 +78,6 @@ class NowPlayingSheet extends StatefulWidget {
 class _NowPlayingSheetState extends State<NowPlayingSheet> {
   bool _showLyrics = false;
   bool _syncMode = false;
-  bool _geminiBusy = false;
   List<_TimedLyricLine> _draftLines = [];
   int _stampCursor = 0;
   int _lastScrolledIdx = -1;
@@ -225,50 +223,18 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                               ),
                               const Spacer(),
                               if (timedLines.isNotEmpty && !_syncMode) ...[
-                                FilledButton(
-                                  onPressed: _geminiBusy
-                                      ? null
-                                      : () async {
-                                          setState(() => _geminiBusy = true);
-                                          try {
-                                            final lrc = await requestGeminiLyricSync(
-                                              trackId: track.id,
-                                              lyrics: track.lyrics,
-                                            );
-                                            if (!context.mounted) return;
-                                            music.updateTrackLyrics(track.id, lrc);
-                                            context
-                                                .read<CloudSyncService>()
-                                                .updateCommunityTrackLyrics(track.id, lrc);
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              const SnackBar(
-                                                content: Text('Gemini ile şarkı sözleri senkronize edildi'),
-                                                duration: Duration(seconds: 2),
-                                              ),
-                                            );
-                                          } catch (e) {
-                                            if (!context.mounted) return;
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(
-                                                content: Text('Eşitleme hatası: $e'),
-                                                duration: const Duration(seconds: 3),
-                                              ),
-                                            );
-                                          } finally {
-                                            if (mounted) setState(() => _geminiBusy = false);
-                                          }
-                                        },
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFFFF5500),
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    minimumSize: Size.zero,
+                                if (context.watch<CloudSyncService>().syncingLyricTrackId ==
+                                    track.id) ...[
+                                  const Text(
+                                    'Eşitleniyor...',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFFFF5500),
+                                    ),
                                   ),
-                                  child: Text(
-                                    _geminiBusy ? 'Dinliyor...' : 'Gemini Eşitle',
-                                    style: const TextStyle(fontSize: 11),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
+                                  const SizedBox(width: 6),
+                                ],
                                 OutlinedButton.icon(
                                   onPressed: () {
                                     setState(() {

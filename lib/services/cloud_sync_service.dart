@@ -46,7 +46,11 @@ class CloudSyncService extends ChangeNotifier {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _tracksSub;
   final Set<String> _cloudTrackIds = {};
   final Set<String> _backfilledTrackIds = {};
+  final Set<String> _autoSyncedLyricIds = {};
+  String? _syncingLyricTrackId;
   bool _cloudTracksLoaded = false;
+
+  String? get syncingLyricTrackId => _syncingLyricTrackId;
   Timer? _debounceTimer;
   Timer? _readyTimer;
 
@@ -70,6 +74,7 @@ class CloudSyncService extends ChangeNotifier {
         } else {
           _subscribeUserDoc(u.uid);
           _backfillLocalUploadedTracks();
+          _autoSyncUntimedLyrics();
         }
         notifyListeners();
       });
@@ -299,6 +304,7 @@ class CloudSyncService extends ChangeNotifier {
         _cloudTracksLoaded = true;
         _music.mergeCommunityTracks(list);
         _backfillLocalUploadedTracks();
+        _autoSyncUntimedLyrics();
       },
       onError: (Object err) => debugPrint('Topluluk parçaları uyarısı: $err'),
     );
@@ -483,6 +489,38 @@ class CloudSyncService extends ChangeNotifier {
     for (final track in missing) {
       _backfilledTrackIds.add(track.id);
       await publishCommunityTrack(track);
+    }
+  }
+
+  Future<void> _autoSyncUntimedLyrics() async {
+    if (!_firebaseAvailable || _user == null || !_cloudTracksLoaded) return;
+    final pending = _music.tracks
+        .where((t) =>
+            t.isUserUploaded &&
+            t.lyrics != null &&
+            t.lyrics!.trim().isNotEmpty &&
+            !hasTimedLyrics(t.lyrics) &&
+            !_autoSyncedLyricIds.contains(t.id))
+        .toList();
+    for (final track in pending) {
+      _autoSyncedLyricIds.add(track.id);
+      _syncingLyricTrackId = track.id;
+      notifyListeners();
+      try {
+        final lrc = await requestGeminiLyricSync(
+          trackId: track.id,
+          lyrics: track.lyrics,
+        );
+        _music.updateTrackLyrics(track.id, lrc);
+        await updateCommunityTrackLyrics(track.id, lrc);
+      } catch (e) {
+        debugPrint('Otomatik Gemini söz zamanlama uyarısı: $e');
+      } finally {
+        if (_syncingLyricTrackId == track.id) {
+          _syncingLyricTrackId = null;
+          notifyListeners();
+        }
+      }
     }
   }
 
