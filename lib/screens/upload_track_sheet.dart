@@ -284,7 +284,9 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
                 maxLines: 3,
                 style: TextStyle(color: fg, fontSize: 13),
                 decoration: InputDecoration(
-                  labelText: 'Şarkı Sözleri (İsteğe bağlı)',
+                  labelText: 'Şarkı Sözleri (Boş bırakırsan Gemini otomatik çıkarır)',
+                  hintText: 'İstersen kendin yaz, boş bırakırsan Gemini sesten çıkarır...',
+                  hintStyle: TextStyle(color: muted, fontSize: 12),
                   labelStyle: TextStyle(color: muted, fontSize: 13),
                   enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
                   focusedBorder: const OutlineInputBorder(

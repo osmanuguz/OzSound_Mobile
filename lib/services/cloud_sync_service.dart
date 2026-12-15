@@ -372,16 +372,22 @@ class CloudSyncService extends ChangeNotifier {
     }
 
     var finalTrack = track;
-    if (track.lyrics != null &&
-        track.lyrics!.trim().isNotEmpty &&
-        !hasTimedLyrics(track.lyrics, durationSec: track.durationSec)) {
-      onStatus?.call('2/3 · Gemini şarkıyı dinleyip sözleri senkronize ediyor (~45 sn)...');
+    final hasManualLyrics = track.lyrics != null && track.lyrics!.trim().isNotEmpty;
+    if (hasCloudAudio &&
+        (!hasManualLyrics || !hasTimedLyrics(track.lyrics, durationSec: track.durationSec))) {
+      onStatus?.call(
+        hasManualLyrics
+            ? '2/3 · Gemini şarkıyı dinleyip sözleri senkronize ediyor (~20 sn)...'
+            : '2/3 · Gemini şarkıyı dinleyip sözleri çıkarıyor ve senkronize ediyor (~20 sn)...',
+      );
       final syncedLrc = await requestGeminiLyricSync(
         trackId: track.id,
-        lyrics: track.lyrics,
+        lyrics: hasManualLyrics ? track.lyrics : null,
         durationSec: track.durationSec,
       );
-      finalTrack = finalTrack.copyWith(lyrics: syncedLrc);
+      if (syncedLrc.trim().isNotEmpty) {
+        finalTrack = finalTrack.copyWith(lyrics: syncedLrc);
+      }
       _autoSyncedLyricIds.add(track.id);
     }
 

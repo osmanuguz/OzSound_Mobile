@@ -38,7 +38,7 @@ Future<String> requestGeminiLyricSync({
     final res = await req.close().timeout(const Duration(seconds: 180));
     final body = await res.transform(utf8.decoder).join();
     final json = jsonDecode(body) as Map<String, dynamic>;
-    if (res.statusCode != 200 || json['lrc'] == null) {
+    if (res.statusCode != 200 || json['lrc'] is! String) {
       throw Exception(json['error']?.toString() ?? 'Senkronizasyon başarısız (${res.statusCode})');
     }
     return json['lrc'].toString();
