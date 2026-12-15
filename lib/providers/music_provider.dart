@@ -161,18 +161,35 @@ class MusicProvider extends ChangeNotifier {
     return _recentlyPlayedIds.map((id) => map[id]).whereType<Track>().toList();
   }
 
+  static String? findMatchingLyricLine(String? lyrics, String rawQuery) {
+    final q = rawQuery.trim().toLowerCase();
+    if (lyrics == null || lyrics.isEmpty || q.length < 2) return null;
+    final tagRe = RegExp(r'\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]');
+    for (final rawLine in lyrics.split(RegExp(r'\r?\n'))) {
+      final clean = rawLine.replaceAll(tagRe, '').trim();
+      if (clean.isNotEmpty && clean.toLowerCase().contains(q)) {
+        return clean;
+      }
+    }
+    return null;
+  }
+
   List<Track> get filteredTracks {
     final q = _searchQuery.trim().toLowerCase();
+    final tagRe = RegExp(r'\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]');
     final list = _tracks.where((t) {
       if (_onlyFollowing && !_followedArtists.contains(t.artist)) return false;
       if (_selectedTag != null && !t.tags.contains(_selectedTag)) return false;
       if (_selectedArtist != null && t.artist != _selectedArtist) return false;
       if (_selectedGenre != 'Tümü' && t.genre != _selectedGenre) return false;
-      if (q.isNotEmpty &&
-          !t.title.toLowerCase().contains(q) &&
-          !t.artist.toLowerCase().contains(q) &&
-          !t.genre.toLowerCase().contains(q)) {
-        return false;
+      if (q.isNotEmpty) {
+        final cleanLyrics = (t.lyrics ?? '').replaceAll(tagRe, ' ').toLowerCase();
+        final matches = t.title.toLowerCase().contains(q) ||
+            t.artist.toLowerCase().contains(q) ||
+            t.genre.toLowerCase().contains(q) ||
+            t.tags.any((tg) => tg.toLowerCase().contains(q)) ||
+            cleanLyrics.contains(q);
+        if (!matches) return false;
       }
       return true;
     }).toList();

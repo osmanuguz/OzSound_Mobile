@@ -1183,6 +1183,10 @@ class _HomeScreenState extends State<HomeScreen> {
           final progress = isCurrent && totalSec > 0
               ? (music.position.inSeconds / totalSec).clamp(0.0, 1.0)
               : 0.0;
+          final matchedLyric = MusicProvider.findMatchingLyricLine(
+            track.lyrics,
+            music.searchQuery,
+          );
 
           return Container(
             margin: const EdgeInsets.only(bottom: 10),
@@ -1197,6 +1201,29 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (matchedLyric != null) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFF5500).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: const Color(0xFFFF5500).withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Text(
+                      '♪ "$matchedLyric"',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontStyle: FontStyle.italic,
+                        color: Color(0xFFFF5500),
+                      ),
+                    ),
+                  ),
+                ],
                 Row(
                   children: [
                     if (music.sortBy != 'recent')
