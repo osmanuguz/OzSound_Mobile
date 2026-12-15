@@ -938,6 +938,10 @@ class MusicProvider extends ChangeNotifier {
     String? genre,
     String? description,
     String? lyrics,
+    String? story,
+    String? musicalKey,
+    int? bpm,
+    String? chords,
     String? coverImageUrl,
     bool clearCover = false,
   }) {
@@ -949,6 +953,10 @@ class MusicProvider extends ChangeNotifier {
         genre: genre ?? t.genre,
         description: description ?? t.description,
         lyrics: lyrics,
+        story: story,
+        musicalKey: musicalKey,
+        bpm: bpm,
+        chords: chords,
         coverImageUrl: coverImageUrl,
         clearCover: clearCover,
       );

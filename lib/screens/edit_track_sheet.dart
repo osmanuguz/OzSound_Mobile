@@ -22,6 +22,10 @@ class _EditTrackSheetState extends State<EditTrackSheet> {
   late TextEditingController _titleCtrl;
   late TextEditingController _artistCtrl;
   late TextEditingController _descCtrl;
+  late TextEditingController _storyCtrl;
+  late TextEditingController _keyCtrl;
+  late TextEditingController _bpmCtrl;
+  late TextEditingController _chordsCtrl;
   late TextEditingController _lyricsCtrl;
   late String _genre;
   String? _coverDataUrl;
@@ -33,6 +37,10 @@ class _EditTrackSheetState extends State<EditTrackSheet> {
     _titleCtrl = TextEditingController(text: widget.track.title);
     _artistCtrl = TextEditingController(text: widget.track.artist);
     _descCtrl = TextEditingController(text: widget.track.description);
+    _storyCtrl = TextEditingController(text: widget.track.story ?? '');
+    _keyCtrl = TextEditingController(text: widget.track.musicalKey ?? '');
+    _bpmCtrl = TextEditingController(text: widget.track.bpm?.toString() ?? '');
+    _chordsCtrl = TextEditingController(text: widget.track.chords ?? '');
     _lyricsCtrl = TextEditingController(text: widget.track.lyrics ?? '');
     _genre = kTrackGenres.contains(widget.track.genre) && widget.track.genre != 'Tümü'
         ? widget.track.genre
@@ -45,6 +53,10 @@ class _EditTrackSheetState extends State<EditTrackSheet> {
     _titleCtrl.dispose();
     _artistCtrl.dispose();
     _descCtrl.dispose();
+    _storyCtrl.dispose();
+    _keyCtrl.dispose();
+    _bpmCtrl.dispose();
+    _chordsCtrl.dispose();
     _lyricsCtrl.dispose();
     super.dispose();
   }
@@ -74,12 +86,17 @@ class _EditTrackSheetState extends State<EditTrackSheet> {
     if (title.isEmpty || artist.isEmpty) return;
 
     final nextCover = _clearCover ? null : _coverDataUrl;
+    final parsedBpm = int.tryParse(_bpmCtrl.text.trim());
     context.read<MusicProvider>().updateTrack(
           widget.track.id,
           title: title,
           artist: artist,
           genre: _genre,
           description: _descCtrl.text.trim(),
+          story: _storyCtrl.text.trim(),
+          musicalKey: _keyCtrl.text.trim(),
+          bpm: (parsedBpm != null && parsedBpm > 0) ? parsedBpm : null,
+          chords: _chordsCtrl.text.trim(),
           lyrics: _lyricsCtrl.text.trim(),
           coverImageUrl: nextCover,
           clearCover: _clearCover,
@@ -227,6 +244,68 @@ class _EditTrackSheetState extends State<EditTrackSheet> {
                 decoration: InputDecoration(
                   labelText: 'Açıklama',
                   labelStyle: TextStyle(color: muted, fontSize: 13),
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                  focusedBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Color(0xFFFF5500)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _keyCtrl,
+                      style: TextStyle(color: fg, fontSize: 13),
+                      decoration: InputDecoration(
+                        labelText: 'Ton (Örn: Am)',
+                        labelStyle: TextStyle(color: muted, fontSize: 12),
+                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                        focusedBorder: const OutlineInputBorder(
+                          borderSide: BorderSide(color: Color(0xFFFF5500)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _bpmCtrl,
+                      keyboardType: TextInputType.number,
+                      style: TextStyle(color: fg, fontSize: 13),
+                      decoration: InputDecoration(
+                        labelText: 'BPM (Örn: 118)',
+                        labelStyle: TextStyle(color: muted, fontSize: 12),
+                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                        focusedBorder: const OutlineInputBorder(
+                          borderSide: BorderSide(color: Color(0xFFFF5500)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _chordsCtrl,
+                style: TextStyle(color: fg, fontSize: 13),
+                decoration: InputDecoration(
+                  labelText: 'Akorlar (Örn: Am - F - C - G)',
+                  labelStyle: TextStyle(color: muted, fontSize: 12),
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                  focusedBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Color(0xFFFF5500)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _storyCtrl,
+                maxLines: 2,
+                style: TextStyle(color: fg, fontSize: 13),
+                decoration: InputDecoration(
+                  labelText: 'Şarkının Hikayesi (Behind the Track)',
+                  labelStyle: TextStyle(color: muted, fontSize: 12),
                   enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
                   focusedBorder: const OutlineInputBorder(
                     borderSide: BorderSide(color: Color(0xFFFF5500)),

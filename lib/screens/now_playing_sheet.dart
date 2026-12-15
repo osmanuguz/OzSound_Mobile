@@ -759,6 +759,96 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
 
               const SizedBox(height: 18),
 
+              if ((track.story != null && track.story!.trim().isNotEmpty) ||
+                  (track.musicalKey != null && track.musicalKey!.trim().isNotEmpty) ||
+                  track.bpm != null ||
+                  (track.chords != null && track.chords!.trim().isNotEmpty)) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            music.lang == 'en' ? 'BEHIND THE TRACK' : 'ŞARKININ HİKAYESİ & NOTLAR',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.7,
+                              color: Color(0xFFFF5500),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          if (track.musicalKey != null && track.musicalKey!.trim().isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(color: border),
+                              ),
+                              child: Text(
+                                'Ton: ${track.musicalKey}',
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: fg),
+                              ),
+                            ),
+                          if (track.bpm != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(color: border),
+                              ),
+                              child: Text(
+                                '${track.bpm} BPM',
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: fg),
+                              ),
+                            ),
+                          if (track.chords != null && track.chords!.trim().isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF5500).withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: const Color(0xFFFF5500).withValues(alpha: 0.4),
+                                ),
+                              ),
+                              child: Text(
+                                track.chords!,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontFamily: 'monospace',
+                                  color: Color(0xFFFF5500),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (track.story != null && track.story!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          track.story!,
+                          style: TextStyle(fontSize: 12, height: 1.45, color: muted),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+
               // A-B Bölüm Tekrarı & Saniyeden Paylaş
               Wrap(
                 spacing: 8,

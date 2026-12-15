@@ -149,6 +149,10 @@ class Track {
     this.ownerUid,
     this.album,
     this.tags = const [],
+    this.story,
+    this.musicalKey,
+    this.bpm,
+    this.chords,
   });
 
   final String id;
@@ -173,6 +177,10 @@ class Track {
   final String? ownerUid;
   final String? album;
   final List<String> tags;
+  final String? story;
+  final String? musicalKey;
+  final int? bpm;
+  final String? chords;
 
   Track copyWith({
     String? title,
@@ -184,6 +192,10 @@ class Track {
     String? lyrics,
     String? album,
     List<String>? tags,
+    String? story,
+    String? musicalKey,
+    int? bpm,
+    String? chords,
     int? plays,
     int? likes,
     bool? likedByMe,
@@ -214,6 +226,10 @@ class Track {
       ownerUid: ownerUid,
       album: album ?? this.album,
       tags: tags ?? this.tags,
+      story: story ?? this.story,
+      musicalKey: musicalKey ?? this.musicalKey,
+      bpm: bpm ?? this.bpm,
+      chords: chords ?? this.chords,
     );
   }
 
@@ -240,6 +256,10 @@ class Track {
         'ownerUid': ownerUid,
         'album': album,
         'tags': tags,
+        'story': story,
+        'musicalKey': musicalKey,
+        'bpm': bpm,
+        'chords': chords,
       };
 
   factory Track.fromJson(Map<String, dynamic> json) => Track(
@@ -274,6 +294,10 @@ class Track {
         ownerUid: json['ownerUid']?.toString(),
         album: json['album']?.toString(),
         tags: (json['tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+        story: json['story']?.toString(),
+        musicalKey: json['musicalKey']?.toString(),
+        bpm: (json['bpm'] as num?)?.toInt(),
+        chords: json['chords']?.toString(),
       );
 }
 
