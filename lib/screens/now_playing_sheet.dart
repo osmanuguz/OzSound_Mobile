@@ -10,6 +10,7 @@ import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../utils/timed_lyrics.dart';
 import '../widgets/apple_lyrics_line.dart';
+import '../widgets/audio_spectrum.dart';
 import 'car_mode_screen.dart';
 import 'lyric_quote_sheet.dart';
 import 'story_share_sheet.dart';
@@ -23,6 +24,7 @@ class NowPlayingSheet extends StatefulWidget {
 
 class _NowPlayingSheetState extends State<NowPlayingSheet> {
   bool _showLyrics = false;
+  bool _showSpectrum = true;
   bool _syncMode = false;
   List<TimedLyricLine> _draftLines = [];
   int _stampCursor = 0;
@@ -71,6 +73,15 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
         ),
         centerTitle: true,
         actions: [
+          IconButton(
+            tooltip: 'Spektrum',
+            onPressed: () => setState(() => _showSpectrum = !_showSpectrum),
+            icon: Icon(
+              Icons.graphic_eq_rounded,
+              size: 20,
+              color: _showSpectrum ? const Color(0xFFFF5500) : muted,
+            ),
+          ),
           IconButton(
             tooltip: 'Sürüş Modu',
             onPressed: () {
@@ -609,6 +620,15 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                   Text(formatTime(totalSec), style: TextStyle(fontSize: 11, color: muted)),
                 ],
               ),
+              if (_showSpectrum) ...[
+                const SizedBox(height: 10),
+                AudioSpectrum(
+                  isPlaying: music.isPlaying,
+                  darkMode: dark,
+                  peaks: track.waveform,
+                  progress: progress,
+                ),
+              ],
 
               const SizedBox(height: 18),
 
