@@ -377,8 +377,8 @@ class CloudSyncService extends ChangeNotifier {
         (!hasManualLyrics || !hasTimedLyrics(track.lyrics, durationSec: track.durationSec))) {
       onStatus?.call(
         hasManualLyrics
-            ? '2/3 · Gemini şarkıyı dinleyip sözleri senkronize ediyor (~20 sn)...'
-            : '2/3 · Gemini şarkıyı dinleyip sözleri çıkarıyor ve senkronize ediyor (~20 sn)...',
+            ? '2/3 · Yapay Zeka (Whisper) sözleri senkronize ediyor (~5 sn)...'
+            : '2/3 · Yapay Zeka (Whisper) sözleri çıkarıyor ve senkronize ediyor (~5 sn)...',
       );
       final syncedLrc = await requestGeminiLyricSync(
         trackId: track.id,
