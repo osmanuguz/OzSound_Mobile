@@ -373,7 +373,12 @@ class MusicProvider extends ChangeNotifier {
       _artistProfiles = {..._artistProfiles, ...artistProfiles};
     }
     if (myProfile != null && myProfile.isNotEmpty) {
-      _myProfile = {..._myProfile, ...myProfile};
+      final mergedProfile = {..._myProfile, ...myProfile};
+      if ((myProfile['displayName'] ?? '').trim().isEmpty &&
+          (_myProfile['displayName'] ?? '').trim().isNotEmpty) {
+        mergedProfile['displayName'] = _myProfile['displayName']!;
+      }
+      _myProfile = mergedProfile;
     }
     _tracks = _tracks
         .map((t) => t.copyWith(likedByMe: likedSet.contains(t.id)))
