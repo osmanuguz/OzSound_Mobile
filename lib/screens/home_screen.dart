@@ -87,13 +87,108 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openUploadSheet() {
+  Future<void> _openUploadSheet() async {
+    final cloud = context.read<CloudSyncService>();
+    final music = context.read<MusicProvider>();
+
+    if (cloud.user == null) {
+      final err = await cloud.signInWithGoogle();
+      if (!mounted) return;
+      if (err != null || cloud.user == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(err ?? 'Şarkı yüklemek için önce Google ile giriş yapın.'),
+          ),
+        );
+        return;
+      }
+    }
+
+    if ((music.myProfile['displayName'] ?? '').trim().isEmpty) {
+      final created = await _openArtistSetupDialog();
+      if (!created || !mounted) return;
+    }
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const UploadTrackSheet(),
     );
+  }
+
+  Future<bool> _openArtistSetupDialog() async {
+    final cloud = context.read<CloudSyncService>();
+    final music = context.read<MusicProvider>();
+    final dark = music.darkMode;
+    final surface = dark ? const Color(0xFF141414) : Colors.white;
+    final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
+    final nameCtrl = TextEditingController(
+      text: music.myProfile['displayName']?.trim().isNotEmpty == true
+          ? music.myProfile['displayName']!
+          : (cloud.user?.displayName ?? ''),
+    );
+    final bioCtrl = TextEditingController();
+    var saved = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: surface,
+        title: Text(
+          'Sanatçı Hesabını Oluştur',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Yüklediğin tüm şarkılar otomatik bu sanatçı adıyla yayınlanır.',
+              style: TextStyle(fontSize: 12, color: dark ? Colors.white60 : Colors.black54),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: nameCtrl,
+              autofocus: true,
+              style: TextStyle(color: fg, fontSize: 14),
+              decoration: const InputDecoration(labelText: 'Sanatçı / Sahne Adı *'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: bioCtrl,
+              maxLines: 2,
+              style: TextStyle(color: fg, fontSize: 13),
+              decoration: const InputDecoration(labelText: 'Kısa Biyografi (İsteğe bağlı)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF5500)),
+            onPressed: () {
+              final cleaned = nameCtrl.text.trim();
+              if (cleaned.length < 2) return;
+              music.updateMyProfile(
+                displayName: cleaned,
+                bio: bioCtrl.text.trim().isNotEmpty
+                    ? bioCtrl.text.trim()
+                    : 'OzSound üzerinde bağımsız olarak müziklerini yayınlayan sanatçı.',
+                ownerUid: cloud.user?.uid,
+              );
+              saved = true;
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+    return saved;
   }
 
   void _openEditTrackSheet(Track track) {

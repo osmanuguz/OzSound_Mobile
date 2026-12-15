@@ -18,7 +18,6 @@ class UploadTrackSheet extends StatefulWidget {
 
 class _UploadTrackSheetState extends State<UploadTrackSheet> {
   final _titleCtrl = TextEditingController();
-  final _artistCtrl = TextEditingController();
   final _lyricsCtrl = TextEditingController();
   String _genre = 'Indie / Alternatif';
   String? _filePath;
@@ -31,7 +30,6 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
   @override
   void dispose() {
     _titleCtrl.dispose();
-    _artistCtrl.dispose();
     _lyricsCtrl.dispose();
     super.dispose();
   }
@@ -71,8 +69,15 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
 
   Future<void> _publish() async {
     final title = _titleCtrl.text.trim();
-    final artist = _artistCtrl.text.trim();
-    if (title.isEmpty || artist.isEmpty) return;
+    if (title.isEmpty) return;
+
+    final cloud = context.read<CloudSyncService>();
+    final music = context.read<MusicProvider>();
+    final artist = (music.myProfile['displayName']?.trim().isNotEmpty == true)
+        ? music.myProfile['displayName']!.trim()
+        : (cloud.user?.displayName?.trim().isNotEmpty == true
+            ? cloud.user!.displayName!.trim()
+            : 'Bağımsız Sanatçı');
 
     final track = Track(
       id: 'user-${DateTime.now().millisecondsSinceEpoch}',
@@ -91,11 +96,9 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
       comments: const [],
       createdAt: DateTime.now().toIso8601String().substring(0, 10),
       isUserUploaded: true,
-      ownerUid: context.read<CloudSyncService>().user?.uid,
+      ownerUid: cloud.user?.uid,
     );
 
-    final cloud = context.read<CloudSyncService>();
-    final music = context.read<MusicProvider>();
     final messenger = ScaffoldMessenger.of(context);
 
     if (cloud.user == null) {
@@ -232,24 +235,43 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
                 ),
               ),
               const SizedBox(height: 12),
+              Builder(
+                builder: (_) {
+                  final m = context.watch<MusicProvider>();
+                  final c = context.watch<CloudSyncService>();
+                  final artistLabel = (m.myProfile['displayName']?.trim().isNotEmpty == true)
+                      ? m.myProfile['displayName']!.trim()
+                      : (c.user?.displayName?.trim() ?? 'Bağımsız Sanatçı');
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: dark ? const Color(0xFF1A1A1A) : const Color(0xFFF5F5F5),
+                      border: Border.all(color: border),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Sanatçı Hesabı', style: TextStyle(fontSize: 12, color: muted)),
+                        Text(
+                          artistLabel,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFFF5500),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
               TextField(
                 controller: _titleCtrl,
                 style: TextStyle(color: fg, fontSize: 14),
                 decoration: InputDecoration(
                   labelText: 'Parça Adı',
-                  labelStyle: TextStyle(color: muted, fontSize: 13),
-                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
-                  focusedBorder: const OutlineInputBorder(
-                    borderSide: BorderSide(color: Color(0xFFFF5500)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _artistCtrl,
-                style: TextStyle(color: fg, fontSize: 14),
-                decoration: InputDecoration(
-                  labelText: 'Sanatçı Adı',
                   labelStyle: TextStyle(color: muted, fontSize: 13),
                   enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
                   focusedBorder: const OutlineInputBorder(
