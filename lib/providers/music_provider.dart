@@ -856,6 +856,24 @@ class MusicProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void addReaction(String trackId, String emoji, int timestampSec) {
+    _tracks = _tracks.map((t) {
+      if (t.id != trackId) return t;
+      final next = [
+        ...t.reactions,
+        TrackReaction(
+          id: 'r-${DateTime.now().millisecondsSinceEpoch}',
+          emoji: emoji,
+          timestampSec: max(0, timestampSec),
+        ),
+      ];
+      return t.copyWith(
+        reactions: next.length > 120 ? next.sublist(next.length - 120) : next,
+      );
+    }).toList();
+    notifyListeners();
+  }
+
   void publishTrack(Track track) {
     _tracks = [track, ..._tracks];
     playTrack(track.id);

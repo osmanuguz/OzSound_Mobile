@@ -629,8 +629,74 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                   progress: progress,
                 ),
               ],
+              const SizedBox(height: 10),
+              Builder(
+                builder: (_) {
+                  final nearby = track.reactions
+                      .where((r) => (r.timestampSec - currentSec).abs() <= 2)
+                      .toList();
+                  final nearbyEmojis = nearby.map((r) => r.emoji).toSet().take(4).join(' ');
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: ['🔥', '❤️', '🎧', '👏'].map((emoji) {
+                            final count = track.reactions.where((r) => r.emoji == emoji).length;
+                            return InkWell(
+                              onTap: () => music.addReaction(track.id, emoji, currentSec),
+                              borderRadius: BorderRadius.circular(16),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: surface,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: border),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(emoji, style: const TextStyle(fontSize: 13)),
+                                    if (count > 0) ...[
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '$count',
+                                        style: TextStyle(fontSize: 10, color: muted),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                      if (nearby.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF5500).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: const Color(0xFFFF5500).withValues(alpha: 0.4),
+                            ),
+                          ),
+                          child: Text(
+                            '$nearbyEmojis ${nearby.length}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFFF5500),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
 
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
 
               // Oynatma Kontrolleri
               Row(

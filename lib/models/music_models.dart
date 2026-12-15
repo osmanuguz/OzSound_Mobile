@@ -101,6 +101,30 @@ class TrackComment {
       );
 }
 
+class TrackReaction {
+  const TrackReaction({
+    required this.id,
+    required this.emoji,
+    required this.timestampSec,
+  });
+
+  final String id;
+  final String emoji;
+  final int timestampSec;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'emoji': emoji,
+        'timestampSec': timestampSec,
+      };
+
+  factory TrackReaction.fromJson(Map<String, dynamic> json) => TrackReaction(
+        id: json['id']?.toString() ?? '',
+        emoji: json['emoji']?.toString() ?? '🔥',
+        timestampSec: (json['timestampSec'] as num?)?.toInt() ?? 0,
+      );
+}
+
 class Track {
   const Track({
     required this.id,
@@ -118,6 +142,7 @@ class Track {
     this.lyrics,
     required this.waveform,
     required this.comments,
+    this.reactions = const [],
     required this.createdAt,
     this.isUserUploaded = false,
     this.hasCloudAudio = false,
@@ -141,6 +166,7 @@ class Track {
   final String? lyrics;
   final List<double> waveform;
   final List<TrackComment> comments;
+  final List<TrackReaction> reactions;
   final String createdAt;
   final bool isUserUploaded;
   final bool hasCloudAudio;
@@ -163,6 +189,7 @@ class Track {
     bool? likedByMe,
     int? durationSec,
     List<TrackComment>? comments,
+    List<TrackReaction>? reactions,
   }) {
     return Track(
       id: id,
@@ -180,6 +207,7 @@ class Track {
       lyrics: lyrics ?? this.lyrics,
       waveform: waveform,
       comments: comments ?? this.comments,
+      reactions: reactions ?? this.reactions,
       createdAt: createdAt,
       isUserUploaded: isUserUploaded,
       hasCloudAudio: hasCloudAudio,
@@ -205,6 +233,7 @@ class Track {
         'lyrics': lyrics,
         'waveform': waveform,
         'comments': comments.map((c) => c.toJson()).toList(),
+        'reactions': reactions.map((r) => r.toJson()).toList(),
         'createdAt': createdAt,
         'isUserUploaded': isUserUploaded,
         'hasCloudAudio': hasCloudAudio,
@@ -233,6 +262,10 @@ class Track {
             generateWaveform(json['id']?.toString() ?? 'track'),
         comments: (json['comments'] as List?)
                 ?.map((e) => TrackComment.fromJson(Map<String, dynamic>.from(e as Map)))
+                .toList() ??
+            const [],
+        reactions: (json['reactions'] as List?)
+                ?.map((e) => TrackReaction.fromJson(Map<String, dynamic>.from(e as Map)))
                 .toList() ??
             const [],
         createdAt: json['createdAt']?.toString() ?? '2026-12-09',
