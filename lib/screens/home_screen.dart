@@ -10,6 +10,7 @@ import '../services/cloud_sync_service.dart';
 import '../widgets/qr_share_sheet.dart';
 import '../widgets/waveform_bars.dart';
 import 'artist_profile_screen.dart';
+import 'charts_screen.dart';
 import 'collab_board_screen.dart';
 import 'edit_track_sheet.dart';
 import 'listening_room_screen.dart';
@@ -745,6 +746,17 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: music.lang == 'en' ? 'Weekly Top 10' : 'Haftalık Top 10 & Trendler',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ChartsScreen(),
+                ),
+              );
+            },
+            icon: Icon(Icons.trending_up_rounded, size: 20, color: fg),
+          ),
           // Google Girişi / Profilim
           if (cloud.user != null)
             Row(
