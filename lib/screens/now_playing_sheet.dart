@@ -25,6 +25,7 @@ class NowPlayingSheet extends StatefulWidget {
 class _NowPlayingSheetState extends State<NowPlayingSheet> {
   bool _showLyrics = false;
   bool _showSpectrum = true;
+  bool _karaokeMode = false;
   bool _syncMode = false;
   List<TimedLyricLine> _draftLines = [];
   int _stampCursor = 0;
@@ -73,6 +74,20 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
         ),
         centerTitle: true,
         actions: [
+          IconButton(
+            tooltip: music.lang == 'en' ? 'Karaoke Mode' : 'Karaoke Modu',
+            onPressed: () {
+              setState(() {
+                _karaokeMode = !_karaokeMode;
+                if (_karaokeMode) _showLyrics = true;
+              });
+            },
+            icon: Icon(
+              Icons.mic_none_rounded,
+              size: 20,
+              color: _karaokeMode ? const Color(0xFFFF5500) : muted,
+            ),
+          ),
           IconButton(
             tooltip: music.lang == 'en'
                 ? 'Similar Tracks Radio'
@@ -165,7 +180,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                       });
                     }
                     return Container(
-                      height: 310,
+                      height: _karaokeMode ? 420 : 310,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: surface,
@@ -451,12 +466,12 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                                         text: line.text,
                                                         progress: lineProgress,
                                                         color: fg,
-                                                        fontSize: 18,
+                                                        fontSize: _karaokeMode ? 24 : 18,
                                                       )
                                                     : Text(
                                                         line.text,
                                                         style: TextStyle(
-                                                          fontSize: 16,
+                                                          fontSize: _karaokeMode ? 19 : 16,
                                                           height: 1.4,
                                                           fontWeight: FontWeight.w600,
                                                           color: (_syncMode && isActive)
