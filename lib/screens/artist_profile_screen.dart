@@ -48,8 +48,16 @@ class ArtistProfileScreen extends StatelessWidget {
 
   final String artist;
 
-  void _openEditSheet(BuildContext context, String currentBio, String? currentAvatar) {
+  void _openEditSheet(
+    BuildContext context,
+    String currentBio,
+    String? currentAvatar,
+    String? currentIban,
+    String? currentSupportLink,
+  ) {
     final bioCtrl = TextEditingController(text: currentBio);
+    final ibanCtrl = TextEditingController(text: currentIban ?? '');
+    final linkCtrl = TextEditingController(text: currentSupportLink ?? '');
     String? draftAvatar = currentAvatar;
     bool removeAvatar = false;
 
@@ -76,9 +84,10 @@ class ArtistProfileScreen extends StatelessWidget {
                   border: Border(top: BorderSide(color: border)),
                 ),
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -175,7 +184,37 @@ class ArtistProfileScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: ibanCtrl,
+                      style: TextStyle(fontSize: 13, color: fg),
+                      decoration: InputDecoration(
+                        labelText: 'Destek IBAN / Papara No (isteğe bağlı)',
+                        hintText: 'TR00 0000 ... veya Papara No',
+                        hintStyle: TextStyle(color: muted, fontSize: 12),
+                        labelStyle: TextStyle(color: muted, fontSize: 12),
+                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                        focusedBorder: const OutlineInputBorder(
+                          borderSide: BorderSide(color: Color(0xFFFF5500)),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 10),
+                    TextField(
+                      controller: linkCtrl,
+                      style: TextStyle(fontSize: 13, color: fg),
+                      decoration: InputDecoration(
+                        labelText: 'Destek Linki (BuyMeACoffee, Patreon vb.)',
+                        hintText: 'https://...',
+                        hintStyle: TextStyle(color: muted, fontSize: 12),
+                        labelStyle: TextStyle(color: muted, fontSize: 12),
+                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                        focusedBorder: const OutlineInputBorder(
+                          borderSide: BorderSide(color: Color(0xFFFF5500)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     FilledButton(
                       onPressed: () {
                         final uid = context.read<CloudSyncService>().user?.uid;
@@ -184,6 +223,8 @@ class ArtistProfileScreen extends StatelessWidget {
                               bio: bioCtrl.text,
                               avatarDataUrl: draftAvatar,
                               ownerUid: uid,
+                              supportIban: ibanCtrl.text,
+                              supportLink: linkCtrl.text,
                               removeAvatar: removeAvatar,
                             );
                         Navigator.of(context).pop();
@@ -195,6 +236,7 @@ class ArtistProfileScreen extends StatelessWidget {
                       child: const Text('Kaydet', style: TextStyle(color: Colors.white)),
                     ),
                   ],
+                ),
                 ),
               ),
             );
@@ -243,6 +285,8 @@ class ArtistProfileScreen extends StatelessWidget {
             ? custom['bio']!
             : defaultProfile.bio;
     final avatarDataUrl = custom?['avatarDataUrl'];
+    final supportIban = (custom?['supportIban'] ?? '').trim();
+    final supportLink = (custom?['supportLink'] ?? '').trim();
     final avatarImg = _decodeAvatar(avatarDataUrl);
     final events = <Map<String, String>>[];
     if (custom?['events'] != null && custom!['events']!.isNotEmpty) {
@@ -293,7 +337,13 @@ class ArtistProfileScreen extends StatelessWidget {
           if (canEdit)
             IconButton(
               tooltip: 'Profili Düzenle',
-              onPressed: () => _openEditSheet(context, activeBio, avatarDataUrl),
+              onPressed: () => _openEditSheet(
+                context,
+                activeBio,
+                avatarDataUrl,
+                supportIban,
+                supportLink,
+              ),
               icon: Icon(Icons.edit_outlined, size: 19, color: muted),
             ),
         ],
@@ -445,7 +495,13 @@ class ArtistProfileScreen extends StatelessWidget {
                     ),
                     if (canEdit)
                       OutlinedButton.icon(
-                        onPressed: () => _openEditSheet(context, activeBio, avatarDataUrl),
+                        onPressed: () => _openEditSheet(
+                          context,
+                          activeBio,
+                          avatarDataUrl,
+                          supportIban,
+                          supportLink,
+                        ),
                         icon: Icon(Icons.edit_outlined, size: 15, color: muted),
                         label: Text('Düzenle', style: TextStyle(fontSize: 12, color: fg)),
                         style: OutlinedButton.styleFrom(side: BorderSide(color: border)),
@@ -455,6 +511,102 @@ class ArtistProfileScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (supportIban.isNotEmpty || supportLink.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.volunteer_activism_outlined, size: 16, color: Color(0xFFFF5500)),
+                      const SizedBox(width: 6),
+                      Text(
+                        'SANATÇIYA DESTEK OL',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: fg,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (supportIban.isNotEmpty)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: bg,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: border),
+                            ),
+                            child: Text(
+                              supportIban,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontFamily: 'monospace',
+                                color: fg,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton.icon(
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: supportIban));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('IBAN / Papara kopyalandı.')),
+                            );
+                          },
+                          icon: const Icon(Icons.copy_rounded, size: 14, color: Colors.white),
+                          label: const Text('Kopyala', style: TextStyle(fontSize: 12, color: Colors.white)),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFFF5500),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (supportIban.isNotEmpty && supportLink.isNotEmpty) const SizedBox(height: 8),
+                  if (supportLink.isNotEmpty)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            supportLink,
+                            style: TextStyle(fontSize: 12, color: muted),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: supportLink));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Destek linki kopyalandı.')),
+                            );
+                          },
+                          icon: const Icon(Icons.link_rounded, size: 14, color: Color(0xFFFF5500)),
+                          label: Text('Linki Kopyala', style: TextStyle(fontSize: 12, color: fg)),
+                          style: OutlinedButton.styleFrom(side: BorderSide(color: border)),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
           if (albums.isNotEmpty) ...[
             const SizedBox(height: 18),
             Text(

@@ -298,12 +298,28 @@ class MusicProvider extends ChangeNotifier {
     String? avatarDataUrl,
     String? ownerUid,
     String? eventsJson,
+    String? supportIban,
+    String? supportLink,
     bool removeAvatar = false,
   }) {
     final prev = Map<String, String>.from(_artistProfiles[artist] ?? {});
     if (bio != null) prev['bio'] = bio.trim();
     if (ownerUid != null && ownerUid.isNotEmpty) prev['ownerUid'] = ownerUid;
     if (eventsJson != null) prev['events'] = eventsJson;
+    if (supportIban != null) {
+      if (supportIban.trim().isEmpty) {
+        prev.remove('supportIban');
+      } else {
+        prev['supportIban'] = supportIban.trim();
+      }
+    }
+    if (supportLink != null) {
+      if (supportLink.trim().isEmpty) {
+        prev.remove('supportLink');
+      } else {
+        prev['supportLink'] = supportLink.trim();
+      }
+    }
     if (removeAvatar) {
       prev.remove('avatarDataUrl');
     } else if (avatarDataUrl != null) {
