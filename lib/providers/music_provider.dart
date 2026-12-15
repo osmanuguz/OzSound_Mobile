@@ -70,6 +70,7 @@ class MusicProvider extends ChangeNotifier {
   bool _isPlaying = false;
   bool _shuffle = false;
   bool _repeatOne = false;
+  bool _radioMode = true;
   bool _darkMode = true;
   bool _crossfadeEnabled = true;
   String _lang = 'tr';
@@ -112,6 +113,7 @@ class MusicProvider extends ChangeNotifier {
   bool get isPlaying => _isPlaying;
   bool get shuffle => _shuffle;
   bool get repeatOne => _repeatOne;
+  bool get radioMode => _radioMode;
   bool get darkMode => _darkMode;
   bool get crossfadeEnabled => _crossfadeEnabled;
   String get lang => _lang;
@@ -731,9 +733,42 @@ class MusicProvider extends ChangeNotifier {
       await playTrack(pick.id);
       return;
     }
+    if (_radioMode && _tracks.length > 1 && _activeTrackId != null) {
+      final currentIdx = _tracks.indexWhere((t) => t.id == _activeTrackId);
+      if (currentIdx >= 0) {
+        final current = _tracks[currentIdx];
+        final currentTags = current.tags.map((e) => e.toLowerCase()).toSet();
+        final recentSet = _recentlyPlayedIds.take(3).toSet();
+        Track? bestTrack;
+        int bestScore = 2;
+        for (final candidate in _tracks) {
+          if (candidate.id == _activeTrackId) continue;
+          int score = 0;
+          if (candidate.genre == current.genre) score += 3;
+          if (candidate.artist == current.artist) score += 1;
+          for (final tag in candidate.tags) {
+            if (currentTags.contains(tag.toLowerCase())) score += 2;
+          }
+          if (!recentSet.contains(candidate.id)) score += 2;
+          if (score > bestScore) {
+            bestScore = score;
+            bestTrack = candidate;
+          }
+        }
+        if (bestTrack != null) {
+          await playTrack(bestTrack.id);
+          return;
+        }
+      }
+    }
     final idx = _tracks.indexWhere((t) => t.id == _activeTrackId);
     final next = _tracks[(idx + 1) % _tracks.length];
     await playTrack(next.id);
+  }
+
+  void toggleRadioMode() {
+    _radioMode = !_radioMode;
+    notifyListeners();
   }
 
   void addToUpNext(String id) {

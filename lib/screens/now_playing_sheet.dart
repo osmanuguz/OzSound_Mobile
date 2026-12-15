@@ -74,6 +74,17 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
         centerTitle: true,
         actions: [
           IconButton(
+            tooltip: music.lang == 'en'
+                ? 'Similar Tracks Radio'
+                : 'Benzer Şarkılar Radyosu',
+            onPressed: music.toggleRadioMode,
+            icon: Icon(
+              Icons.radio_rounded,
+              size: 20,
+              color: music.radioMode ? const Color(0xFFFF5500) : muted,
+            ),
+          ),
+          IconButton(
             tooltip: 'Spektrum',
             onPressed: () => setState(() => _showSpectrum = !_showSpectrum),
             icon: Icon(
