@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
+import 'wrapped_card_sheet.dart';
 
 class UserProfileScreen extends StatefulWidget {
   const UserProfileScreen({super.key});
@@ -260,23 +261,55 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                               color: Color(0xFFFF5500),
                             ),
                           ),
-                          TextButton.icon(
-                            onPressed: () {
-                              Share.share(
-                                'OzSound Dinleme Özetim — ${_nameCtrl.text}\n'
-                                'Favori Tür: $topGenre\n'
-                                'Top Sanatçı: $topArtist\n'
-                                'Tahmini Süre: ~$mins dk · ${music.likedTracks.length} beğeni\n'
-                                'https://osmanuguz.github.io/OzSound/',
-                              );
-                            },
-                            icon: Icon(Icons.share_outlined, size: 14, color: muted),
-                            label: Text('Paylaş', style: TextStyle(fontSize: 11, color: fg)),
-                            style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
+                          Row(
+                            children: [
+                              TextButton.icon(
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => WrappedCardSheet(
+                                        userName: _nameCtrl.text.trim(),
+                                        topGenre: topGenre,
+                                        topArtist: topArtist,
+                                        listeningMinutes: mins,
+                                        likedCount: music.likedTracks.length,
+                                        uploadedCount: uploadedCount,
+                                        followingCount: music.followedArtists.length,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.image_outlined, size: 14, color: Color(0xFFFF5500)),
+                                label: const Text(
+                                  'PNG Kart',
+                                  style: TextStyle(fontSize: 11, color: Color(0xFFFF5500)),
+                                ),
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              TextButton.icon(
+                                onPressed: () {
+                                  Share.share(
+                                    'OzSound Dinleme Özetim — ${_nameCtrl.text}\n'
+                                    'Favori Tür: $topGenre\n'
+                                    'Top Sanatçı: $topArtist\n'
+                                    'Tahmini Süre: ~$mins dk · ${music.likedTracks.length} beğeni\n'
+                                    'https://osmanuguz.github.io/OzSound/',
+                                  );
+                                },
+                                icon: Icon(Icons.share_outlined, size: 14, color: muted),
+                                label: Text('Paylaş', style: TextStyle(fontSize: 11, color: fg)),
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
