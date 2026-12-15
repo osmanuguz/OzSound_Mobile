@@ -11,6 +11,7 @@ import '../services/cloud_sync_service.dart';
 import '../utils/timed_lyrics.dart';
 import '../widgets/apple_lyrics_line.dart';
 import 'car_mode_screen.dart';
+import 'lyric_quote_sheet.dart';
 import 'story_share_sheet.dart';
 
 class NowPlayingSheet extends StatefulWidget {
@@ -176,6 +177,28 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                     ),
                                   ),
                                   const SizedBox(width: 6),
+                                ],
+                                if (parsedRaw.isNotEmpty) ...[
+                                  OutlinedButton.icon(
+                                    onPressed: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => LyricQuoteSheet(track: track),
+                                        ),
+                                      );
+                                    },
+                                    icon: Icon(Icons.format_quote_rounded, size: 13, color: muted),
+                                    label: Text(
+                                      music.lang == 'en' ? 'Card' : 'Kart',
+                                      style: TextStyle(fontSize: 11, color: fg),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      side: BorderSide(color: border),
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                      minimumSize: Size.zero,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
                                 ],
                                 OutlinedButton.icon(
                                   onPressed: () {
