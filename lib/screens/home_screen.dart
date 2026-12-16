@@ -439,7 +439,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  bool _canManageTrack(Track track) {
+    final uid = context.read<CloudSyncService>().user?.uid;
+    return uid != null && uid.isNotEmpty && track.ownerUid != null && track.ownerUid == uid;
+  }
+
   Future<void> _confirmDeleteTrack(Track track) async {
+    if (!_canManageTrack(track)) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1474,7 +1480,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             : muted,
                       ),
                     ),
-                    if (track.isUserUploaded) ...[
+                    if (_canManageTrack(track)) ...[
                       const SizedBox(width: 14),
                       InkWell(
                         onTap: () => _openEditTrackSheet(track),
@@ -1861,7 +1867,10 @@ class _HomeScreenState extends State<HomeScreen> {
   ) {
     final totalPlays = music.tracks.fold<int>(0, (s, t) => s + t.plays);
     final totalLikes = music.tracks.fold<int>(0, (s, t) => s + t.likes);
-    final userTracks = music.tracks.where((t) => t.isUserUploaded).toList();
+    final currentUid = context.watch<CloudSyncService>().user?.uid;
+    final userTracks = music.tracks
+        .where((t) => currentUid != null && t.ownerUid != null && t.ownerUid == currentUid)
+        .toList();
 
     return ListView(
       padding: const EdgeInsets.all(16),
