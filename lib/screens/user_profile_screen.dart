@@ -298,7 +298,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                                     'Favori Tür: $topGenre\n'
                                     'Top Sanatçı: $topArtist\n'
                                     'Tahmini Süre: ~$mins dk · ${music.likedTracks.length} beğeni\n'
-                                    'https://osmanuguz.github.io/OzSound/',
+                                    'https://ozsound.com/',
                                   );
                                 },
                                 icon: Icon(Icons.share_outlined, size: 14, color: muted),

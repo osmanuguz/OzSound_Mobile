@@ -926,7 +926,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                   OutlinedButton.icon(
                     onPressed: () {
                       final url =
-                          'https://osmanuguz.github.io/OzSound/?track=${Uri.encodeComponent(track.id)}&t=$currentSec';
+                          'https://ozsound.com/?track=${Uri.encodeComponent(track.id)}&t=$currentSec';
                       Clipboard.setData(ClipboardData(text: url));
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(

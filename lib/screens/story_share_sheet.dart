@@ -91,7 +91,7 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
   bool _busy = false;
 
   String get _trackUrl =>
-      'https://osmanuguz.github.io/OzSound/?track=${Uri.encodeComponent(widget.track.id)}';
+      'https://ozsound.com/?track=${Uri.encodeComponent(widget.track.id)}';
 
   @override
   void initState() {

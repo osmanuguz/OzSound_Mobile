@@ -52,7 +52,7 @@ class _WrappedCardSheetState extends State<WrappedCardSheet> {
       await file.writeAsBytes(bytes);
       await Share.shareXFiles(
         [XFile(file.path)],
-        text: 'OzSound Dinleme Özetim — ${widget.userName} https://osmanuguz.github.io/OzSound/',
+        text: 'OzSound Dinleme Özetim — ${widget.userName} https://ozsound.com/',
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -193,7 +193,7 @@ class _WrappedCardSheetState extends State<WrappedCardSheet> {
                             ),
                           ),
                           Text(
-                            'osmanuguz.github.io/OzSound',
+                            'ozsound.com',
                             style: TextStyle(fontSize: 10, color: muted),
                           ),
                         ],

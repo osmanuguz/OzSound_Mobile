@@ -76,7 +76,7 @@ final List<Track> kInitialTracks = [
     durationSec: 228,
     plays: 1,
     likes: 0,
-    assetPath: 'https://osmanuguz.github.io/OzSound/audio/gonzo_i_miss_u.mp3',
+    assetPath: 'https://ozsound.com/audio/gonzo_i_miss_u.mp3',
     description: 'Telifsiz (CC-BY 3.0) bağımsız indie-rock vokal kaydı — senkronize sözlerle.',
     story:
         'Creative Commons CC-BY 3.0 telifsiz bağımsız kayıt. Vokal: Snowflake, Prodüksiyon: Gonzo (ccMixter).',

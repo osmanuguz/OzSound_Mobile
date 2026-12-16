@@ -328,7 +328,7 @@ class ArtistProfileScreen extends StatelessWidget {
                 context,
                 title: artist,
                 subtitle: 'OzSound Sanatçı Profili',
-                url: 'https://osmanuguz.github.io/OzSound/?artist=${Uri.encodeComponent(artist)}',
+                url: 'https://ozsound.com/?artist=${Uri.encodeComponent(artist)}',
                 darkMode: dark,
               );
             },
@@ -496,7 +496,7 @@ class ArtistProfileScreen extends StatelessWidget {
                     OutlinedButton.icon(
                       onPressed: () async {
                         final bioUrl =
-                            'https://osmanuguz.github.io/OzSound/?artist=${Uri.encodeComponent(artist)}';
+                            'https://ozsound.com/?artist=${Uri.encodeComponent(artist)}';
                         await Clipboard.setData(ClipboardData(text: bioUrl));
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(

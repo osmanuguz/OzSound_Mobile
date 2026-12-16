@@ -1497,7 +1497,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       onTap: () {
                         Clipboard.setData(
                           ClipboardData(
-                            text: 'https://osmanuguz.github.io/OzSound/#track=${track.id}',
+                            text: 'https://ozsound.com/#track=${track.id}',
                           ),
                         );
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -1552,7 +1552,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           context,
                           title: track.title,
                           subtitle: track.artist,
-                          url: 'https://osmanuguz.github.io/OzSound/?track=${Uri.encodeComponent(track.id)}',
+                          url: 'https://ozsound.com/?track=${Uri.encodeComponent(track.id)}',
                           darkMode: dark,
                         );
                       },
@@ -1562,7 +1562,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     InkWell(
                       onTap: () {
                         final embedCode =
-                            '<iframe src="https://osmanuguz.github.io/OzSound/?embed=1&track=${Uri.encodeComponent(track.id)}" width="100%" height="166" style="border:0;border-radius:8px;" loading="lazy"></iframe>';
+                            '<iframe src="https://ozsound.com/?embed=1&track=${Uri.encodeComponent(track.id)}" width="100%" height="166" style="border:0;border-radius:8px;" loading="lazy"></iframe>';
                         Clipboard.setData(ClipboardData(text: embedCode));
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
@@ -1906,7 +1906,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           onPressed: () {
                             Clipboard.setData(
                               ClipboardData(
-                                text: 'https://osmanuguz.github.io/OzSound/?playlist=${pl.id}',
+                                text: 'https://ozsound.com/?playlist=${pl.id}',
                               ),
                             );
                             ScaffoldMessenger.of(context).showSnackBar(
