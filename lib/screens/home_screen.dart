@@ -1097,40 +1097,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ],
         ),
-        const SizedBox(height: 10),
-        // Tür çipleri
-        SizedBox(
-          height: 32,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: kTrackGenres.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 6),
-            itemBuilder: (_, i) {
-              final g = kTrackGenres[i];
-              final active = music.selectedGenre == g;
-              return InkWell(
-                onTap: () => music.setSelectedGenre(g),
-                borderRadius: BorderRadius.circular(4),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: active ? (dark ? Colors.white : const Color(0xFF171717)) : surface,
-                    border: Border.all(color: active ? Colors.transparent : border),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    g,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: active ? (dark ? const Color(0xFF0C0C0C) : Colors.white) : muted,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
+        const SizedBox(height: 6),
         if (music.selectedArtist != null) ...[
           const SizedBox(height: 12),
           Container(
