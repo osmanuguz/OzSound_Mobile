@@ -713,9 +713,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final cloud = context.watch<CloudSyncService>();
     final dark = music.darkMode;
 
-    final bg = dark ? const Color(0xFF0C0C0C) : const Color(0xFFFAFAFA);
-    final surface = dark ? const Color(0xFF141414) : Colors.white;
-    final border = dark ? const Color(0xFF242424) : const Color(0xFFE5E5E5);
+    final bg = dark ? const Color(0xFF09090B) : const Color(0xFFFAFAFA);
+    final surface = dark ? const Color(0xFF141418) : Colors.white;
+    final border = dark ? Colors.white.withValues(alpha: 0.09) : const Color(0xFFE5E5E5);
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
     final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
 
@@ -971,9 +971,160 @@ class _HomeScreenState extends State<HomeScreen> {
     Color muted,
   ) {
     final list = music.filteredTracks;
+    final heroTrack = music.activeTrack ?? (music.tracks.isNotEmpty ? music.tracks.first : null);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // Option A: Sahne Işığı & Koyu Cam Hero Vitrini
+        if (heroTrack != null && music.searchQuery.trim().isEmpty && music.selectedArtist == null) ...[
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: border),
+              gradient: dark
+                  ? const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF2B160C),
+                        Color(0xFF141418),
+                        Color(0xFF0E0E12),
+                      ],
+                    )
+                  : const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFFFFF4EE), Colors.white],
+                    ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFF5500).withValues(alpha: dark ? 0.14 : 0.08),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Builder(
+                  builder: (_) {
+                    final cover = decodeDataUrlImage(heroTrack.coverImageUrl);
+                    return Container(
+                      width: 84,
+                      height: 84,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                        gradient: cover == null
+                            ? const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFFFF5500), Color(0xFF1E1E24)],
+                              )
+                            : null,
+                        image: cover != null
+                            ? DecorationImage(image: cover, fit: BoxFit.cover)
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      child: cover == null
+                          ? Text(
+                              heroTrack.title.length >= 2
+                                  ? heroTrack.title.substring(0, 2).toUpperCase()
+                                  : heroTrack.title.toUpperCase(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            )
+                          : null,
+                    );
+                  },
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFF5500).withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: const Color(0xFFFF5500).withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Text(
+                          music.lang == 'en' ? 'FEATURED TRACK' : 'ÖNE ÇIKAN PARÇA',
+                          style: const TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            color: Color(0xFFFF5500),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        heroTrack.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: fg,
+                        ),
+                      ),
+                      Text(
+                        '${heroTrack.artist} · ${heroTrack.genre}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton.icon(
+                        onPressed: () {
+                          if (music.activeTrackId == heroTrack.id) {
+                            music.togglePlayPause();
+                          } else {
+                            music.playTrack(heroTrack.id);
+                          }
+                        },
+                        icon: Icon(
+                          music.activeTrackId == heroTrack.id && music.isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                        label: Text(
+                          music.activeTrackId == heroTrack.id && music.isPlaying
+                              ? (music.lang == 'en' ? 'Pause' : 'Duraklat')
+                              : (music.lang == 'en' ? 'Listen Now' : 'Hemen Dinle'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFFF5500),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          minimumSize: Size.zero,
+                          shape: const StadiumBorder(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
         // Arama + Sıralama
         Row(
           children: [

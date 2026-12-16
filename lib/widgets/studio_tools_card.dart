@@ -148,8 +148,8 @@ class _StudioToolsCardState extends State<StudioToolsCard> {
   Widget build(BuildContext context) {
     final dark = widget.darkMode;
     final isEn = widget.lang == 'en';
-    final surface = dark ? const Color(0xFF141414) : Colors.white;
-    final border = dark ? const Color(0xFF242424) : const Color(0xFFE5E5E5);
+    final surface = dark ? const Color(0xFF141418) : Colors.white;
+    final border = dark ? Colors.white.withValues(alpha: 0.09) : const Color(0xFFE5E5E5);
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
     final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
 
