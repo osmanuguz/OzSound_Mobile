@@ -55,6 +55,7 @@ class CloudSyncService extends ChangeNotifier {
   Timer? _readyTimer;
 
   User? get user => _user;
+  bool get isAdmin => (_user?.email ?? '').trim().toLowerCase() == 'ozsoundofficial@gmail.com';
   CloudSyncStatus get status => _status;
   bool get busy => _busy;
   bool get firebaseAvailable => _firebaseAvailable;
@@ -271,7 +272,15 @@ class CloudSyncService extends ChangeNotifier {
         .snapshots()
         .listen(
       (snap) {
-        final list = snap.docs.map((doc) {
+        final list = snap.docs
+            .where((doc) {
+              final d = doc.data();
+              final status = d['moderationStatus']?.toString() ?? 'approved';
+              if (status == 'approved') return true;
+              if (isAdmin) return true;
+              return _user != null && d['uid']?.toString() == _user!.uid;
+            })
+            .map((doc) {
           final d = doc.data();
           final rawWave = (d['waveform'] as List?)?.map((e) => (e as num).toDouble()).toList();
           return Track(
@@ -410,6 +419,8 @@ class CloudSyncService extends ChangeNotifier {
       'tags': finalTrack.tags,
       'description': finalTrack.description,
       'waveform': finalTrack.waveform,
+      'moderationStatus': isAdmin ? 'approved' : 'pending',
+      'moderationReason': '',
       'uid': _user!.uid,
       'createdAt': finalTrack.createdAt,
       'createdAtMs': DateTime.now().millisecondsSinceEpoch,

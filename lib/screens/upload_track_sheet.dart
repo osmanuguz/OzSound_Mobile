@@ -136,9 +136,13 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
       if (!mounted) return;
       Navigator.of(context).pop();
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Parça başarıyla yayınlandı!'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(
+            cloud.isAdmin
+                ? 'Parça başarıyla yayınlandı!'
+                : 'Parçan incelemeye gönderildi! Telif ve kalite onayından sonra herkese açık yayınlanacak.',
+          ),
+          duration: const Duration(seconds: 3),
         ),
       );
     } catch (e) {
