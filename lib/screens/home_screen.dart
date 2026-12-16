@@ -8,6 +8,7 @@ import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../widgets/qr_share_sheet.dart';
+import '../widgets/studio_tools_card.dart';
 import '../widgets/waveform_bars.dart';
 import 'artist_profile_screen.dart';
 import 'charts_screen.dart';
@@ -1894,6 +1895,8 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.symmetric(vertical: 13),
           ),
         ),
+        const SizedBox(height: 18),
+        StudioToolsCard(darkMode: dark, lang: music.lang),
         const SizedBox(height: 18),
         // Stüdyo Dinlenme & Etkileşim Grafiği
         Container(
