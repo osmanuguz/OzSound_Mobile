@@ -24,6 +24,7 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
   String? _fileName;
   String? _coverDataUrl;
   bool _submitting = false;
+  bool _useAiSync = true;
   String _prepStatus = '';
   String? _prepError;
 
@@ -122,8 +123,11 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
     });
 
     try {
+      final hasManualLyrics = _lyricsCtrl.text.trim().isNotEmpty;
+      final alreadyLrc = RegExp(r'^\s*\[\d{1,2}:\d{2}', multiLine: true).hasMatch(_lyricsCtrl.text);
       final finalTrack = await cloud.prepareAndPublishTrack(
         track,
+        useAiSync: hasManualLyrics && !alreadyLrc && _useAiSync,
         onStatus: (msg) {
           if (mounted) setState(() => _prepStatus = msg);
         },
@@ -133,7 +137,7 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
       Navigator.of(context).pop();
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Parça senkronize edilip yayınlandı!'),
+          content: Text('Parça başarıyla yayınlandı!'),
           duration: Duration(seconds: 2),
         ),
       );
@@ -304,10 +308,11 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
               TextField(
                 controller: _lyricsCtrl,
                 maxLines: 3,
+                onChanged: (_) => setState(() {}),
                 style: TextStyle(color: fg, fontSize: 13),
                 decoration: InputDecoration(
-                  labelText: 'Şarkı Sözleri (Boş bırakırsan Yapay Zeka otomatik çıkarır)',
-                  hintText: 'İstersen kendin yaz, boş bırakırsan Whisper AI sesten çıkarır...',
+                  labelText: 'Şarkı Sözleri (Saniyeli [00:12] veya düz metin)',
+                  hintText: '[00:12] İlk satır... (veya düz yazıp aşağıdan AI ile saniyele)',
                   hintStyle: TextStyle(color: muted, fontSize: 12),
                   labelStyle: TextStyle(color: muted, fontSize: 13),
                   enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
@@ -316,6 +321,22 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
                   ),
                 ),
               ),
+              if (_lyricsCtrl.text.trim().isNotEmpty &&
+                  !RegExp(r'^\s*\[\d{1,2}:\d{2}', multiLine: true).hasMatch(_lyricsCtrl.text))
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  activeTrackColor: const Color(0xFFFF5500),
+                  title: Text(
+                    'Yapay Zeka ile Saniyele (İsteğe Bağlı)',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+                  ),
+                  subtitle: Text(
+                    'Sözlerini değiştirmeden sadece saniyelerini hizalar',
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
+                  value: _useAiSync,
+                  onChanged: (v) => setState(() => _useAiSync = v),
+                ),
               const SizedBox(height: 14),
               if (_submitting && _prepStatus.isNotEmpty)
                 Container(

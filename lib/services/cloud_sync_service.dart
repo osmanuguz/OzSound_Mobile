@@ -304,7 +304,6 @@ class CloudSyncService extends ChangeNotifier {
         _cloudTracksLoaded = true;
         _music.mergeCommunityTracks(list);
         _backfillLocalUploadedTracks();
-        _autoSyncUntimedLyrics();
       },
       onError: (Object err) => debugPrint('Topluluk parçaları uyarısı: $err'),
     );
@@ -337,13 +336,14 @@ class CloudSyncService extends ChangeNotifier {
   Future<Track> prepareAndPublishTrack(
     Track track, {
     void Function(String status)? onStatus,
+    bool useAiSync = false,
   }) async {
     if (!_firebaseAvailable || _user == null) return track;
 
     var hasCloudAudio = false;
     var chunkCount = 0;
 
-    onStatus?.call('1/3 · Ses dosyası buluta hazırlanıyor...');
+    onStatus?.call('Ses dosyası buluta hazırlanıyor...');
     if (track.filePath != null && track.filePath!.isNotEmpty) {
       final file = File(track.filePath!);
       if (file.existsSync()) {
@@ -373,25 +373,27 @@ class CloudSyncService extends ChangeNotifier {
 
     var finalTrack = track;
     final hasManualLyrics = track.lyrics != null && track.lyrics!.trim().isNotEmpty;
-    if (hasCloudAudio &&
-        (!hasManualLyrics || !hasTimedLyrics(track.lyrics, durationSec: track.durationSec))) {
-      onStatus?.call(
-        hasManualLyrics
-            ? '2/3 · Yapay Zeka (Whisper) sözleri senkronize ediyor (~5 sn)...'
-            : '2/3 · Yapay Zeka (Whisper) sözleri çıkarıyor ve senkronize ediyor (~5 sn)...',
-      );
-      final syncedLrc = await requestGeminiLyricSync(
-        trackId: track.id,
-        lyrics: hasManualLyrics ? track.lyrics : null,
-        durationSec: track.durationSec,
-      );
-      if (syncedLrc.trim().isNotEmpty) {
-        finalTrack = finalTrack.copyWith(lyrics: syncedLrc);
+    if (useAiSync &&
+        hasCloudAudio &&
+        hasManualLyrics &&
+        !hasTimedLyrics(track.lyrics, durationSec: track.durationSec)) {
+      onStatus?.call('Yapay Zeka yazdığın sözleri saniyeliyor (~5 sn)...');
+      try {
+        final syncedLrc = await requestGeminiLyricSync(
+          trackId: track.id,
+          lyrics: track.lyrics,
+          durationSec: track.durationSec,
+        );
+        if (syncedLrc.trim().isNotEmpty) {
+          finalTrack = finalTrack.copyWith(lyrics: syncedLrc);
+        }
+      } catch (err) {
+        debugPrint('İsteğe bağlı AI saniyeleme uyarısı: $err');
       }
       _autoSyncedLyricIds.add(track.id);
     }
 
-    onStatus?.call('3/3 · Senkronize parça yayınlanıyor...');
+    onStatus?.call('Parça yayınlanıyor...');
     await FirebaseFirestore.instance.collection('community_tracks').doc(finalTrack.id).set({
       'title': finalTrack.title,
       'artist': finalTrack.artist,

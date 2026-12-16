@@ -493,6 +493,24 @@ class ArtistProfileScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final bioUrl =
+                            'https://osmanuguz.github.io/OzSound/?artist=${Uri.encodeComponent(artist)}';
+                        await Clipboard.setData(ClipboardData(text: bioUrl));
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Sanatçı profil linki kopyalandı!'),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.link_rounded, size: 15, color: Color(0xFFFF5500)),
+                      label: Text('Profil Linki', style: TextStyle(fontSize: 12, color: fg)),
+                      style: OutlinedButton.styleFrom(side: BorderSide(color: border)),
+                    ),
                     if (canEdit)
                       OutlinedButton.icon(
                         onPressed: () => _openEditSheet(

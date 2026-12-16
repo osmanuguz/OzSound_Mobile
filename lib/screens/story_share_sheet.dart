@@ -14,14 +14,14 @@ import '../providers/music_provider.dart';
 
 enum _StoryTheme {
   dark(
-    'Koyu',
-    Color(0xFF0C0C0C),
-    Color(0xFF1C1C1C),
-    Color(0xFF262626),
-    Color(0xFFF5F5F5),
-    Color(0xFF9A9A9A),
+    'Sahne Işığı Cam',
+    Color(0xFF08080A),
+    Color(0xFF1A120E),
+    Color(0x26FFFFFF),
+    Color(0xFFFFFFFF),
+    Color(0xFFA1A1AA),
     Color(0xFFFF5500),
-    Color(0xFFFF5500),
+    Color(0x18FFFFFF),
     Color(0xFFFFFFFF),
   ),
   light(
@@ -254,11 +254,18 @@ class _StoryShareSheetState extends State<StoryShareSheet> {
                   child: AspectRatio(
                     aspectRatio: 9 / 16,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
                       decoration: BoxDecoration(
                         color: _theme.bg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: _theme.border),
+                        gradient: _theme == _StoryTheme.dark
+                            ? const RadialGradient(
+                                center: Alignment(0, -0.85),
+                                radius: 1.25,
+                                colors: [Color(0x55FF5500), Color(0xFF08080A)],
+                              )
+                            : null,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: _theme.border, width: 1.2),
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
