@@ -20,13 +20,13 @@ const List<_IntroSlide> _kIntroSlides = [
   _IntroSlide(
     badge: '01 / 03',
     icon: Icons.graphic_eq_rounded,
-    title: 'Bağımsız Müziğin Özgür Sahnesi',
+    title: 'Yeni Başlayan Sanatçılara Açık Sahne',
     description:
-        'Kendi şarkılarını ücretsiz yayınla, albüm ve EP oluştur, #etiketlerle keşfedil ve stüdyo analizleriyle dinlenme verilerini anlık takip et.',
+        'OzSound; sesini duyurmak isteyen yeni ve bağımsız sanatçıların önünü açmak için kuruldu. İlk şarkını ücretsiz yayınla, profilini oluştur ve gerçek dinleyicilere ulaş.',
     highlights: [
-      'Ücretsiz MP3 / WAV Yayınlama',
-      'Albüm & EP Gruplama',
-      'Sanatçı Rozetleri & Konser Takvimi',
+      'Ücretsiz MP3 / WAV Yayınlama & Keşfedilme',
+      '10 Onaylı Şarkıda Gümüş Doğrulanmış Rozet',
+      'Takipçi Kazanma, Tekrar Paylaşım & Konser Takvimi',
     ],
   ),
   _IntroSlide(

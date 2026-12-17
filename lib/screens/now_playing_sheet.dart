@@ -24,7 +24,7 @@ class NowPlayingSheet extends StatefulWidget {
 
 class _NowPlayingSheetState extends State<NowPlayingSheet> {
   bool _showLyrics = false;
-  bool _showSpectrum = true;
+  bool _showSpectrum = false;
   bool _karaokeMode = false;
   bool _syncMode = false;
   List<TimedLyricLine> _draftLines = [];

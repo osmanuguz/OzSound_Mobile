@@ -74,8 +74,6 @@ class CloudSyncService extends ChangeNotifier {
           _status = CloudSyncStatus.idle;
         } else {
           _subscribeUserDoc(u.uid);
-          _backfillLocalUploadedTracks();
-          _autoSyncUntimedLyrics();
         }
         notifyListeners();
       });
@@ -231,8 +229,11 @@ class CloudSyncService extends ChangeNotifier {
     _busy = true;
     notifyListeners();
     try {
+      _cloudReady = false;
+      _lastSyncedJson = '';
       await _googleSignIn.signOut();
       await FirebaseAuth.instance.signOut();
+      _music.resetUserSession();
     } catch (_) {} finally {
       _busy = false;
       notifyListeners();
@@ -479,6 +480,9 @@ class CloudSyncService extends ChangeNotifier {
         'tags': track.tags,
         'description': track.description,
         'waveform': track.waveform,
+        'moderationStatus': isAdmin ? 'approved' : 'pending',
+        'moderationReason': '',
+        'isExplicit': false,
         'uid': _user!.uid,
         'createdAt': track.createdAt,
         'createdAtMs': DateTime.now().millisecondsSinceEpoch,
@@ -540,7 +544,15 @@ class CloudSyncService extends ChangeNotifier {
   Future<void> deleteCommunityTrack(String trackId) async {
     if (!_firebaseAvailable || _user == null) return;
     try {
-      await FirebaseFirestore.instance.collection('community_tracks').doc(trackId).delete();
+      final trackRef =
+          FirebaseFirestore.instance.collection('community_tracks').doc(trackId);
+      try {
+        final chunks = await trackRef.collection('audio_chunks').get();
+        for (final doc in chunks.docs) {
+          await doc.reference.delete().catchError((_) {});
+        }
+      } catch (_) {}
+      await trackRef.delete();
     } catch (e) {
       debugPrint('Topluluk parçası silme hatası: $e');
     }

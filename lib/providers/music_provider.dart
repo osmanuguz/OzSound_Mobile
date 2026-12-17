@@ -513,12 +513,15 @@ class MusicProvider extends ChangeNotifier {
   }
 
   void mergeCommunityTracks(List<Track> communityTracks) {
-    if (communityTracks.isEmpty) return;
     final byId = {for (final ct in communityTracks) ct.id: ct};
-    final existingIds = _tracks.map((t) => t.id).toSet();
+    // Buluttan silinen veya reddedilen kullanıcı yüklemelerini yerel listeden de temizle
+    final surviving = _tracks
+        .where((local) => !local.isUserUploaded || byId.containsKey(local.id))
+        .toList();
+    final existingIds = surviving.map((t) => t.id).toSet();
 
     // Mevcut şarkıları buluttan gelen güncel söz, kapak, albüm, etiket ve dinlenme sayısıyla güncelle
-    final updatedExisting = _tracks.map((local) {
+    final updatedExisting = surviving.map((local) {
       final cloud = byId[local.id];
       if (cloud == null) return local;
       return local.copyWith(
@@ -539,10 +542,38 @@ class MusicProvider extends ChangeNotifier {
 
     final fresh = communityTracks.where((t) => !existingIds.contains(t.id)).toList();
     _tracks = [...fresh, ...updatedExisting];
-    if (_activeTrackId == null && _tracks.isNotEmpty) {
-      _activeTrackId = _tracks.first.id;
-      _duration = Duration(seconds: _tracks.first.durationSec);
+    final activeExists = _activeTrackId != null && _tracks.any((t) => t.id == _activeTrackId);
+    if (!activeExists) {
+      _player?.stop();
+      _isPlaying = false;
+      _activeTrackId = _tracks.isNotEmpty ? _tracks.first.id : null;
+      _duration = _tracks.isNotEmpty
+          ? Duration(seconds: _tracks.first.durationSec)
+          : Duration.zero;
     }
+    notifyListeners();
+  }
+
+  void resetUserSession() {
+    _player?.stop();
+    _isPlaying = false;
+    _tracks = _tracks.map((t) => t.copyWith(likedByMe: false)).toList();
+    _followedArtists = [];
+    _recentlyPlayedIds = [];
+    _upNextIds = [];
+    _playlists = [
+      Playlist(
+        id: 'pl-1',
+        name: 'Favorilerim',
+        trackIds: const [],
+        createdAt: DateTime.now().toIso8601String().substring(0, 10),
+      ),
+    ];
+    _artistProfiles = {};
+    _myProfile = {};
+    _selectedArtist = null;
+    _onlyFollowing = false;
+    _saveLocalState(notifyCloud: false);
     notifyListeners();
   }
 
