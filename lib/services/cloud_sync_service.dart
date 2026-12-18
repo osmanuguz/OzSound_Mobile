@@ -374,6 +374,7 @@ class CloudSyncService extends ChangeNotifier {
               'index': i,
               'data': b64.substring(start, end),
               'mime': 'audio/mpeg',
+              'uid': _user!.uid,
             });
           }
           hasCloudAudio = true;
@@ -457,6 +458,7 @@ class CloudSyncService extends ChangeNotifier {
                 'index': i,
                 'data': b64.substring(start, end),
                 'mime': 'audio/mpeg',
+                'uid': _user!.uid,
               });
             }
             hasCloudAudio = true;

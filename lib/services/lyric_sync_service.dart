@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:firebase_auth/firebase_auth.dart';
 
 const String kLyricsSyncEndpoint = 'https://ozsound-api.vercel.app/api/sync-lyrics';
 
@@ -25,11 +26,16 @@ Future<String> requestGeminiLyricSync({
   String? lyrics,
   int? durationSec,
 }) async {
+  final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+  if (token == null || token.isEmpty) {
+    throw Exception('Otomatik zamanlama için önce giriş yapmalısın.');
+  }
   final client = HttpClient();
   client.connectionTimeout = const Duration(seconds: 20);
   try {
     final req = await client.postUrl(Uri.parse(kLyricsSyncEndpoint));
     req.headers.contentType = ContentType.json;
+    req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
     req.add(utf8.encode(jsonEncode({
       'trackId': trackId,
       if (lyrics != null && lyrics.trim().isNotEmpty) 'lyrics': lyrics,
