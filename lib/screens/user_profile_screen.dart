@@ -26,15 +26,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   late TextEditingController _webCtrl;
   String? _draftAvatar;
   bool _removeAvatar = false;
+  late String _accountRole;
 
   @override
   void initState() {
     super.initState();
     final music = context.read<MusicProvider>();
     final user = context.read<CloudSyncService>().user;
+    _accountRole = music.myProfile['accountRole'] == 'listener' ? 'listener' : 'artist';
     final currentName = (music.myProfile['displayName'] ?? '').trim().isNotEmpty
         ? music.myProfile['displayName']!
-        : (user?.displayName ?? 'Sanatçı');
+        : (user?.displayName ?? (_accountRole == 'listener' ? 'Dinleyici' : 'Sanatçı'));
     _nameCtrl = TextEditingController(text: currentName);
     _bioCtrl = TextEditingController(text: music.myProfile['bio'] ?? '');
     _igCtrl = TextEditingController(text: music.myProfile['instagram'] ?? '');
@@ -77,9 +79,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     context.read<MusicProvider>().updateMyProfile(
           displayName: _nameCtrl.text,
           bio: _bioCtrl.text,
-          instagram: _igCtrl.text,
-          youtube: _ytCtrl.text,
-          website: _webCtrl.text,
+          accountRole: _accountRole,
+          instagram: _accountRole == 'artist' ? _igCtrl.text : '',
+          youtube: _accountRole == 'artist' ? _ytCtrl.text : '',
+          website: _accountRole == 'artist' ? _webCtrl.text : '',
           avatarDataUrl: _draftAvatar,
           ownerUid: user?.uid,
           removeAvatar: _removeAvatar,
@@ -201,8 +204,90 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             const SizedBox(height: 14),
             Row(
               children: [
-                _stat('Parça', '$uploadedCount', surface, border, fg, muted),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => setState(() => _accountRole = 'listener'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: _accountRole == 'listener'
+                            ? const Color(0xFFFF5500).withValues(alpha: 0.14)
+                            : surface,
+                        border: Border.all(
+                          color: _accountRole == 'listener' ? const Color(0xFFFF5500) : border,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.headphones_rounded,
+                            size: 16,
+                            color: _accountRole == 'listener' ? const Color(0xFFFF5500) : muted,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Dinleyici',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: _accountRole == 'listener' ? const Color(0xFFFF5500) : fg,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(width: 8),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => setState(() => _accountRole = 'artist'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        color: _accountRole == 'artist'
+                            ? const Color(0xFFFF5500).withValues(alpha: 0.14)
+                            : surface,
+                        border: Border.all(
+                          color: _accountRole == 'artist' ? const Color(0xFFFF5500) : border,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.mic_rounded,
+                            size: 16,
+                            color: _accountRole == 'artist' ? const Color(0xFFFF5500) : muted,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Sanatçı',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: _accountRole == 'artist' ? const Color(0xFFFF5500) : fg,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (_accountRole == 'artist') ...[
+                  _stat('Parça', '$uploadedCount', surface, border, fg, muted),
+                  const SizedBox(width: 8),
+                ],
                 _stat('Beğeni', '${music.likedTracks.length}', surface, border, fg, muted),
                 const SizedBox(width: 8),
                 _stat('Takip', '${music.followedArtists.length}', surface, border, fg, muted),
@@ -367,7 +452,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               maxLength: 40,
               style: TextStyle(fontSize: 14, color: fg),
               decoration: InputDecoration(
-                labelText: 'Görünen Ad / Sanatçı Adı',
+                labelText: _accountRole == 'listener' ? 'Görünen Ad' : 'Görünen Ad / Sanatçı Adı',
                 labelStyle: TextStyle(color: muted, fontSize: 13),
                 filled: true,
                 fillColor: surface,
@@ -394,51 +479,53 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _igCtrl,
-              style: TextStyle(fontSize: 13, color: fg),
-              decoration: InputDecoration(
-                labelText: 'Instagram (@kullanici)',
-                labelStyle: TextStyle(color: muted, fontSize: 12),
-                filled: true,
-                fillColor: surface,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
-                focusedBorder: const OutlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFFFF5500)),
+            if (_accountRole == 'artist') ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _igCtrl,
+                style: TextStyle(fontSize: 13, color: fg),
+                decoration: InputDecoration(
+                  labelText: 'Instagram (@kullanici)',
+                  labelStyle: TextStyle(color: muted, fontSize: 12),
+                  filled: true,
+                  fillColor: surface,
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                  focusedBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Color(0xFFFF5500)),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _ytCtrl,
-              style: TextStyle(fontSize: 13, color: fg),
-              decoration: InputDecoration(
-                labelText: 'YouTube Kanalı',
-                labelStyle: TextStyle(color: muted, fontSize: 12),
-                filled: true,
-                fillColor: surface,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
-                focusedBorder: const OutlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFFFF5500)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _ytCtrl,
+                style: TextStyle(fontSize: 13, color: fg),
+                decoration: InputDecoration(
+                  labelText: 'YouTube Kanalı',
+                  labelStyle: TextStyle(color: muted, fontSize: 12),
+                  filled: true,
+                  fillColor: surface,
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                  focusedBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Color(0xFFFF5500)),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _webCtrl,
-              style: TextStyle(fontSize: 13, color: fg),
-              decoration: InputDecoration(
-                labelText: 'Web Sitesi',
-                labelStyle: TextStyle(color: muted, fontSize: 12),
-                filled: true,
-                fillColor: surface,
-                enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
-                focusedBorder: const OutlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFFFF5500)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _webCtrl,
+                style: TextStyle(fontSize: 13, color: fg),
+                decoration: InputDecoration(
+                  labelText: 'Web Sitesi',
+                  labelStyle: TextStyle(color: muted, fontSize: 12),
+                  filled: true,
+                  fillColor: surface,
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: border)),
+                  focusedBorder: const OutlineInputBorder(
+                    borderSide: BorderSide(color: Color(0xFFFF5500)),
+                  ),
                 ),
               ),
-            ),
+            ],
             const SizedBox(height: 8),
             Text(
               'Bu profili yalnızca kendi hesabınla giriş yaptığında düzenleyebilirsin.',

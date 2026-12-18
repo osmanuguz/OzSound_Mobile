@@ -182,6 +182,7 @@ class MusicProvider extends ChangeNotifier {
   }
   Map<String, Map<String, String>> get artistProfiles => _artistProfiles;
   Map<String, String> get myProfile => _myProfile;
+  bool get isListenerAccount => _myProfile['accountRole'] == 'listener';
   Set<String> get offlineTrackIds => _offlinePaths.keys.toSet();
   List<Track> get offlineTracks =>
       _tracks.where((t) => _offlinePaths.containsKey(t.id)).toList();
@@ -428,6 +429,7 @@ class MusicProvider extends ChangeNotifier {
   void updateMyProfile({
     String? displayName,
     String? bio,
+    String? accountRole,
     String? instagram,
     String? youtube,
     String? website,
@@ -438,6 +440,9 @@ class MusicProvider extends ChangeNotifier {
     final next = Map<String, String>.from(_myProfile);
     if (displayName != null) next['displayName'] = displayName.trim();
     if (bio != null) next['bio'] = bio.trim();
+    if (accountRole != null && (accountRole == 'artist' || accountRole == 'listener')) {
+      next['accountRole'] = accountRole;
+    }
     if (instagram != null) next['instagram'] = instagram.trim();
     if (youtube != null) next['youtube'] = youtube.trim();
     if (website != null) next['website'] = website.trim();
@@ -448,7 +453,7 @@ class MusicProvider extends ChangeNotifier {
     }
     _myProfile = next;
     final artistKey = (next['displayName'] ?? '').trim();
-    if (artistKey.isNotEmpty) {
+    if (artistKey.isNotEmpty && next['accountRole'] != 'listener') {
       final prevArtist = Map<String, String>.from(_artistProfiles[artistKey] ?? {});
       prevArtist['bio'] = next['bio'] ?? '';
       if ((next['instagram'] ?? '').isNotEmpty) prevArtist['instagram'] = next['instagram']!;

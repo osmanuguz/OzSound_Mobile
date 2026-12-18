@@ -106,9 +106,14 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
 
-    if ((music.myProfile['displayName'] ?? '').trim().isEmpty) {
-      final created = await _openArtistSetupDialog();
-      if (!created || !mounted) return;
+    if (!cloud.isAdmin && music.isListenerAccount) {
+      return;
+    }
+
+    if ((music.myProfile['displayName'] ?? '').trim().isEmpty ||
+        (music.myProfile['accountRole'] ?? '').trim().isEmpty) {
+      final chosenRole = await _openArtistSetupDialog(initialRole: 'artist');
+      if (chosenRole != 'artist' || !mounted) return;
     }
 
     showModalBottomSheet<void>(
@@ -119,78 +124,187 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<bool> _openArtistSetupDialog() async {
+  Future<String?> _openArtistSetupDialog({String initialRole = 'listener'}) async {
     final cloud = context.read<CloudSyncService>();
     final music = context.read<MusicProvider>();
     final dark = music.darkMode;
     final surface = dark ? const Color(0xFF141414) : Colors.white;
+    final border = dark ? const Color(0xFF262626) : const Color(0xFFE5E5E5);
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
+    final muted = dark ? Colors.white60 : Colors.black54;
     final nameCtrl = TextEditingController(
       text: music.myProfile['displayName']?.trim().isNotEmpty == true
           ? music.myProfile['displayName']!
           : (cloud.user?.displayName ?? ''),
     );
-    final bioCtrl = TextEditingController();
-    var saved = false;
+    final bioCtrl = TextEditingController(text: music.myProfile['bio'] ?? '');
+    var selectedRole = initialRole;
+    String? savedRole;
 
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: surface,
-        title: Text(
-          'Sanatçı Hesabını Oluştur',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Yüklediğin tüm şarkılar otomatik bu sanatçı adıyla yayınlanır.',
-              style: TextStyle(fontSize: 12, color: dark ? Colors.white60 : Colors.black54),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final isArtist = selectedRole == 'artist';
+          return AlertDialog(
+            backgroundColor: surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Text(
+              "OzSound'u nasıl kullanacaksın?",
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: nameCtrl,
-              autofocus: true,
-              style: TextStyle(color: fg, fontSize: 14),
-              decoration: const InputDecoration(labelText: 'Sanatçı / Sahne Adı *'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Dinleyici veya Sanatçı seç — profilinden istediğin zaman değiştirebilirsin.',
+                    style: TextStyle(fontSize: 12, color: muted),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => setDialogState(() => selectedRole = 'listener'),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: !isArtist
+                                  ? const Color(0xFFFF5500).withValues(alpha: 0.14)
+                                  : Colors.transparent,
+                              border: Border.all(
+                                color: !isArtist ? const Color(0xFFFF5500) : border,
+                                width: !isArtist ? 1.5 : 1,
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.headphones_rounded,
+                                  size: 20,
+                                  color: !isArtist ? const Color(0xFFFF5500) : muted,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Dinleyici',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: fg,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Keşfet, beğen, liste kur & canlı odalar.',
+                                  style: TextStyle(fontSize: 10, color: muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => setDialogState(() => selectedRole = 'artist'),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: isArtist
+                                  ? const Color(0xFFFF5500).withValues(alpha: 0.14)
+                                  : Colors.transparent,
+                              border: Border.all(
+                                color: isArtist ? const Color(0xFFFF5500) : border,
+                                width: isArtist ? 1.5 : 1,
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.mic_rounded,
+                                  size: 20,
+                                  color: isArtist ? const Color(0xFFFF5500) : muted,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Sanatçı',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: fg,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Şarkı yayınla, Stüdyo & Collab kullan.',
+                                  style: TextStyle(fontSize: 10, color: muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: nameCtrl,
+                    autofocus: true,
+                    style: TextStyle(color: fg, fontSize: 14),
+                    decoration: InputDecoration(
+                      labelText: isArtist ? 'Sanatçı / Sahne Adı *' : 'Görünen Adın *',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: bioCtrl,
+                    maxLines: 2,
+                    style: TextStyle(color: fg, fontSize: 13),
+                    decoration: const InputDecoration(labelText: 'Kısa Biyografi (İsteğe bağlı)'),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: bioCtrl,
-              maxLines: 2,
-              style: TextStyle(color: fg, fontSize: 13),
-              decoration: const InputDecoration(labelText: 'Kısa Biyografi (İsteğe bağlı)'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Vazgeç'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF5500)),
-            onPressed: () {
-              final cleaned = nameCtrl.text.trim();
-              if (cleaned.length < 2) return;
-              music.updateMyProfile(
-                displayName: cleaned,
-                bio: bioCtrl.text.trim().isNotEmpty
-                    ? bioCtrl.text.trim()
-                    : 'OzSound üzerinde bağımsız olarak müziklerini yayınlayan sanatçı.',
-                ownerUid: cloud.user?.uid,
-              );
-              saved = true;
-              Navigator.of(ctx).pop();
-            },
-            child: const Text('Kaydet'),
-          ),
-        ],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Sonra'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF5500)),
+                onPressed: () {
+                  final cleaned = nameCtrl.text.trim();
+                  if (cleaned.length < 2) return;
+                  music.updateMyProfile(
+                    displayName: cleaned,
+                    accountRole: selectedRole,
+                    bio: bioCtrl.text.trim().isNotEmpty
+                        ? bioCtrl.text.trim()
+                        : (isArtist
+                            ? 'OzSound üzerinde bağımsız olarak müziklerini yayınlayan sanatçı.'
+                            : 'OzSound üzerinde yeni sanatçıları keşfeden müzik dinleyicisi.'),
+                    ownerUid: cloud.user?.uid,
+                  );
+                  savedRole = selectedRole;
+                  Navigator.of(ctx).pop();
+                },
+                child: Text(isArtist ? 'Sanatçı Olarak Başla' : 'Dinleyici Olarak Başla'),
+              ),
+            ],
+          );
+        },
       ),
     );
-    return saved;
+    return savedRole;
   }
 
   void _openEditTrackSheet(Track track) {
@@ -829,10 +943,23 @@ class _HomeScreenState extends State<HomeScreen> {
                   ? null
                   : () async {
                       final err = await cloud.signInWithGoogle();
-                      if (err != null && context.mounted) {
+                      if (!context.mounted) return;
+                      if (err != null) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(err)),
                         );
+                        return;
+                      }
+                      if (cloud.user != null &&
+                          !cloud.isAdmin &&
+                          (music.myProfile['accountRole'] ?? '').trim().isEmpty) {
+                        await Future<void>.delayed(const Duration(milliseconds: 900));
+                        if (!mounted) return;
+                        if ((context.read<MusicProvider>().myProfile['accountRole'] ?? '')
+                            .trim()
+                            .isEmpty) {
+                          await _openArtistSetupDialog();
+                        }
                       }
                     },
               icon: Icon(Icons.login_rounded, size: 16, color: muted),
@@ -852,20 +979,22 @@ class _HomeScreenState extends State<HomeScreen> {
             },
             icon: Icon(Icons.radio_rounded, size: 19, color: muted),
           ),
-          IconButton(
-            tooltip: 'İş Birliği (Collab)',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const CollabBoardScreen()),
-              );
-            },
-            icon: Icon(Icons.handshake_outlined, size: 19, color: muted),
-          ),
-          IconButton(
-            tooltip: 'Parça Yükle',
-            onPressed: _openUploadSheet,
-            icon: const Icon(Icons.upload_rounded, size: 20, color: Color(0xFFFF5500)),
-          ),
+          if (!(cloud.user != null && !cloud.isAdmin && music.isListenerAccount)) ...[
+            IconButton(
+              tooltip: 'İş Birliği (Collab)',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const CollabBoardScreen()),
+                );
+              },
+              icon: Icon(Icons.handshake_outlined, size: 19, color: muted),
+            ),
+            IconButton(
+              tooltip: 'Parça Yükle',
+              onPressed: _openUploadSheet,
+              icon: const Icon(Icons.upload_rounded, size: 20, color: Color(0xFFFF5500)),
+            ),
+          ],
           IconButton(
             tooltip: 'Bildirimler',
             onPressed: () => _openNotificationsSheet(music),
@@ -909,13 +1038,16 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Expanded(
             child: IndexedStack(
-              index: _tabIndex,
+              index: (cloud.user != null && !cloud.isAdmin && music.isListenerAccount && _tabIndex >= 4)
+                  ? 0
+                  : _tabIndex,
               children: [
                 _buildDiscoverTab(music, dark, surface, border, fg, muted),
                 _buildLibraryTab(music, dark, surface, border, fg, muted),
                 _buildQueueTab(music, dark, surface, border, fg, muted),
                 _buildPlaylistsTab(music, dark, surface, border, fg, muted),
-                _buildStudioTab(music, dark, surface, border, fg, muted),
+                if (!(cloud.user != null && !cloud.isAdmin && music.isListenerAccount))
+                  _buildStudioTab(music, dark, surface, border, fg, muted),
               ],
             ),
           ),
@@ -926,7 +1058,10 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: Container(
         decoration: BoxDecoration(border: Border(top: BorderSide(color: border))),
         child: BottomNavigationBar(
-          currentIndex: _tabIndex,
+          currentIndex:
+              (cloud.user != null && !cloud.isAdmin && music.isListenerAccount && _tabIndex >= 4)
+                  ? 0
+                  : _tabIndex,
           onTap: (i) => setState(() => _tabIndex = i),
           type: BottomNavigationBarType.fixed,
           backgroundColor: bg,
@@ -952,10 +1087,11 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: const Icon(Icons.library_music_outlined, size: 20),
               label: AppStrings.of(music.lang, 'playlists'),
             ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.bar_chart_rounded, size: 20),
-              label: AppStrings.of(music.lang, 'studio'),
-            ),
+            if (!(cloud.user != null && !cloud.isAdmin && music.isListenerAccount))
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.bar_chart_rounded, size: 20),
+                label: AppStrings.of(music.lang, 'studio'),
+              ),
           ],
         ),
       ),
