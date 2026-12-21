@@ -13,6 +13,7 @@ import '../widgets/waveform_bars.dart';
 import 'artist_profile_screen.dart';
 import 'charts_screen.dart';
 import 'collab_board_screen.dart';
+import 'direct_messages_screen.dart';
 import 'edit_track_sheet.dart';
 import 'listening_room_screen.dart';
 import 'now_playing_sheet.dart';
@@ -969,6 +970,40 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'OzSound Tanıtım',
             onPressed: () => _openWelcomeIntro(markSeen: true),
             icon: Icon(Icons.help_outline_rounded, size: 19, color: muted),
+          ),
+          IconButton(
+            tooltip: music.lang == 'en' ? 'Messages & Listen Together' : 'Mesajlar & Beraber Dinle',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const DirectMessagesScreen()),
+              );
+            },
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(Icons.chat_bubble_outline_rounded, size: 19, color: muted),
+                if (cloud.unreadDmCount > 0)
+                  Positioned(
+                    right: -4,
+                    top: -4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFF5500),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        cloud.unreadDmCount > 9 ? '9+' : '${cloud.unreadDmCount}',
+                        style: const TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           IconButton(
             tooltip: 'Canlı Dinleme Odası',

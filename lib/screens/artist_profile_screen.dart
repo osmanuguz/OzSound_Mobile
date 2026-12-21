@@ -10,6 +10,7 @@ import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../widgets/qr_share_sheet.dart';
+import 'direct_messages_screen.dart';
 
 const Map<String, ({String bio, int baseFollowers})> kArtistProfiles = {
   'SoundHelix (Telifsiz)': (
@@ -249,7 +250,8 @@ class ArtistProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final music = context.watch<MusicProvider>();
-    final cloudUser = context.watch<CloudSyncService>().user;
+    final cloud = context.watch<CloudSyncService>();
+    final cloudUser = cloud.user;
     final dark = music.darkMode;
     final bg = dark ? const Color(0xFF0C0C0C) : const Color(0xFFFAFAFA);
     final surface = dark ? const Color(0xFF141414) : Colors.white;
@@ -479,7 +481,11 @@ class ArtistProfileScreen extends StatelessWidget {
                         ),
                       ),
                     OutlinedButton(
-                      onPressed: () => music.toggleFollowArtist(artist),
+                      onPressed: () {
+                        final willFollow = !isFollowed;
+                        music.toggleFollowArtist(artist);
+                        cloud.toggleCloudArtistFollow(artist, willFollow);
+                      },
                       style: OutlinedButton.styleFrom(
                         side: BorderSide(
                           color: isFollowed ? const Color(0xFFFF5500) : border,
@@ -493,6 +499,61 @@ class ArtistProfileScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (cloudUser != null && !canEdit)
+                      Builder(
+                        builder: (context) {
+                          final artistKey = normalizeArtistKey(artist);
+                          final peer = cloud.publicProfiles
+                              .where((p) =>
+                                  normalizeArtistKey(p.displayName) == artistKey &&
+                                  p.uid != cloudUser.uid)
+                              .firstOrNull;
+                          if (peer == null) return const SizedBox.shrink();
+                          final isMutual =
+                              cloud.mutualProfiles.any((p) => p.uid == peer.uid);
+                          return OutlinedButton.icon(
+                            onPressed: () {
+                              if (!isMutual) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Mesajlaşmak için karşılıklı takipleşmeniz gerekir.',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => DirectChatRoomScreen(
+                                    peerUid: peer.uid,
+                                    peerName: peer.displayName,
+                                    peerAvatar: peer.avatarDataUrl,
+                                    peerRole: peer.accountRole,
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              size: 15,
+                              color: isMutual ? const Color(0xFFFF5500) : muted,
+                            ),
+                            label: Text(
+                              'Mesaj',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isMutual ? const Color(0xFFFF5500) : fg,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(
+                                color: isMutual ? const Color(0xFFFF5500) : border,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     OutlinedButton.icon(
                       onPressed: () async {
                         final bioUrl =

@@ -10,7 +10,9 @@ import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 
 class ListeningRoomScreen extends StatefulWidget {
-  const ListeningRoomScreen({super.key});
+  const ListeningRoomScreen({super.key, this.initialRoomCode});
+
+  final String? initialRoomCode;
 
   @override
   State<ListeningRoomScreen> createState() => _ListeningRoomScreenState();
@@ -25,6 +27,18 @@ class _ListeningRoomScreenState extends State<ListeningRoomScreen> {
   String? _error;
   bool _busy = false;
   String? _lastSyncedTrackId;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialRoomCode?.trim().toUpperCase();
+    if (initial != null && initial.isNotEmpty) {
+      _roomCode = initial;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _subscribeRoom(initial);
+      });
+    }
+  }
 
   @override
   void dispose() {

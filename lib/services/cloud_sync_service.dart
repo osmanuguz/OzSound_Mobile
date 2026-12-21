@@ -15,6 +15,103 @@ import 'lyric_sync_service.dart';
 
 enum CloudSyncStatus { idle, syncing, synced, error }
 
+class PublicAccountProfile {
+  const PublicAccountProfile({
+    required this.uid,
+    required this.displayName,
+    this.bio,
+    this.accountRole = 'artist',
+    this.avatarDataUrl,
+    this.isVerifiedAdmin = false,
+  });
+
+  final String uid;
+  final String displayName;
+  final String? bio;
+  final String accountRole;
+  final String? avatarDataUrl;
+  final bool isVerifiedAdmin;
+}
+
+class CloudFollowEvent {
+  const CloudFollowEvent({
+    required this.id,
+    required this.followerUid,
+    required this.artistName,
+    required this.artistKey,
+    required this.createdAtMs,
+  });
+
+  final String id;
+  final String followerUid;
+  final String artistName;
+  final String artistKey;
+  final int createdAtMs;
+}
+
+class DirectChatThread {
+  const DirectChatThread({
+    required this.chatId,
+    required this.participants,
+    required this.participantNames,
+    required this.participantAvatars,
+    required this.lastMessageText,
+    required this.lastMessageType,
+    required this.lastSenderUid,
+    required this.lastMessageAtMs,
+    required this.unreadBy,
+  });
+
+  final String chatId;
+  final List<String> participants;
+  final Map<String, String> participantNames;
+  final Map<String, String> participantAvatars;
+  final String lastMessageText;
+  final String lastMessageType;
+  final String lastSenderUid;
+  final int lastMessageAtMs;
+  final List<String> unreadBy;
+}
+
+class DirectChatMessage {
+  const DirectChatMessage({
+    required this.id,
+    required this.senderUid,
+    required this.senderName,
+    required this.type,
+    required this.text,
+    this.trackId,
+    this.trackTitle,
+    this.trackArtist,
+    this.trackCoverUrl,
+    this.roomCode,
+    required this.createdAtMs,
+  });
+
+  final String id;
+  final String senderUid;
+  final String senderName;
+  final String type; // 'text' | 'track' | 'room_invite'
+  final String text;
+  final String? trackId;
+  final String? trackTitle;
+  final String? trackArtist;
+  final String? trackCoverUrl;
+  final String? roomCode;
+  final int createdAtMs;
+}
+
+String normalizeArtistKey(String artist) {
+  final lower = artist.trim().toLowerCase();
+  final replaced = lower.replaceAll(RegExp(r'[^a-z0-9ğüşıöç]+', caseSensitive: false), '_');
+  final stripped = replaced.replaceAll(RegExp(r'^_+|_+$'), '');
+  return stripped.length > 80 ? stripped.substring(0, 80) : stripped;
+}
+
+String buildDirectChatId(String uidA, String uidB) {
+  return uidA.compareTo(uidB) < 0 ? '${uidA}__$uidB' : '${uidB}__$uidA';
+}
+
 class CloudSyncService extends ChangeNotifier {
   CloudSyncService(this._music) {
     _music.onCloudRelevantStateChanged = _schedulePush;
@@ -44,6 +141,12 @@ class CloudSyncService extends ChangeNotifier {
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _docSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _commentsSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _tracksSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _publicProfilesSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _followsSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _directChatsSub;
+  List<PublicAccountProfile> _publicProfiles = const [];
+  List<CloudFollowEvent> _followEvents = const [];
+  List<DirectChatThread> _directChats = const [];
   final Set<String> _cloudTrackIds = {};
   final Set<String> _backfilledTrackIds = {};
   final Set<String> _autoSyncedLyricIds = {};
@@ -59,6 +162,44 @@ class CloudSyncService extends ChangeNotifier {
   CloudSyncStatus get status => _status;
   bool get busy => _busy;
   bool get firebaseAvailable => _firebaseAvailable;
+  List<PublicAccountProfile> get publicProfiles => _publicProfiles;
+  List<CloudFollowEvent> get followEvents => _followEvents;
+  List<DirectChatThread> get directChats => _directChats;
+
+  List<PublicAccountProfile> get mutualProfiles {
+    final u = _user;
+    if (u == null) return const [];
+    final myName = (_music.myProfile['displayName']?.trim().isNotEmpty == true)
+        ? _music.myProfile['displayName']!.trim()
+        : (u.displayName ?? '').trim();
+    final myKey = normalizeArtistKey(myName);
+    if (myKey.isEmpty) return const [];
+    final iFollowKeys = <String>{
+      for (final a in _music.followedArtists) normalizeArtistKey(a),
+    };
+    final followsMeUids = <String>{};
+    for (final fe in _followEvents) {
+      if (fe.followerUid == u.uid && fe.artistKey.isNotEmpty) {
+        iFollowKeys.add(fe.artistKey);
+      }
+      if (fe.artistKey == myKey && fe.followerUid.isNotEmpty) {
+        followsMeUids.add(fe.followerUid);
+      }
+    }
+    return _publicProfiles.where((p) {
+      if (p.uid == u.uid) return false;
+      final peerKey = normalizeArtistKey(p.displayName);
+      return peerKey.isNotEmpty &&
+          iFollowKeys.contains(peerKey) &&
+          followsMeUids.contains(p.uid);
+    }).toList();
+  }
+
+  int get unreadDmCount {
+    final uid = _user?.uid;
+    if (uid == null) return 0;
+    return _directChats.where((t) => t.unreadBy.contains(uid)).length;
+  }
 
   void _init() {
     try {
@@ -69,11 +210,15 @@ class CloudSyncService extends ChangeNotifier {
         _user = u;
         if (u == null) {
           _docSub?.cancel();
+          _directChatsSub?.cancel();
+          _directChats = const [];
           _cloudReady = false;
           _lastSyncedJson = '';
           _status = CloudSyncStatus.idle;
         } else {
           _subscribeUserDoc(u.uid);
+          _subscribeDirectChats(u.uid);
+          publishMyPublicProfile();
         }
         notifyListeners();
       });
@@ -193,6 +338,7 @@ class CloudSyncService extends ChangeNotifier {
         );
         _lastSyncedJson = serialized;
         _status = CloudSyncStatus.synced;
+        unawaited(publishMyPublicProfile());
       } catch (e) {
         debugPrint('OzSound Firestore kaydetme hatası: $e');
         _status = CloudSyncStatus.error;
@@ -241,6 +387,60 @@ class CloudSyncService extends ChangeNotifier {
   }
 
   void _subscribeCommunityFeeds() {
+    _publicProfilesSub = FirebaseFirestore.instance
+        .collection('public_profiles')
+        .snapshots()
+        .listen(
+      (snap) {
+        final list = <PublicAccountProfile>[];
+        for (final doc in snap.docs) {
+          final d = doc.data();
+          final name = (d['displayName'] ?? '').toString().trim();
+          if (name.isEmpty) continue;
+          list.add(
+            PublicAccountProfile(
+              uid: (d['uid'] ?? doc.id).toString(),
+              displayName: name,
+              bio: d['bio']?.toString(),
+              accountRole: d['accountRole'] == 'listener' ? 'listener' : 'artist',
+              avatarDataUrl: d['avatarDataUrl']?.toString(),
+              isVerifiedAdmin: d['isVerifiedAdmin'] == true,
+            ),
+          );
+        }
+        _publicProfiles = list;
+        notifyListeners();
+      },
+      onError: (Object e) => debugPrint('Public profiles dinleme uyarısı: $e'),
+    );
+
+    _followsSub = FirebaseFirestore.instance
+        .collection('artist_follows')
+        .snapshots()
+        .listen(
+      (snap) {
+        final events = <CloudFollowEvent>[];
+        for (final doc in snap.docs) {
+          final d = doc.data();
+          final artistName = (d['artistName'] ?? '').toString();
+          final key = (d['artistKey'] ?? normalizeArtistKey(artistName)).toString();
+          if (key.isEmpty) continue;
+          events.add(
+            CloudFollowEvent(
+              id: doc.id,
+              followerUid: (d['followerUid'] ?? '').toString(),
+              artistName: artistName,
+              artistKey: key,
+              createdAtMs: (d['createdAtMs'] as num?)?.toInt() ?? 0,
+            ),
+          );
+        }
+        _followEvents = events;
+        notifyListeners();
+      },
+      onError: (Object e) => debugPrint('Follows dinleme uyarısı: $e'),
+    );
+
     _commentsSub = FirebaseFirestore.instance
         .collection('community_comments')
         .orderBy('createdAtMs', descending: true)
@@ -763,6 +963,244 @@ class CloudSyncService extends ChangeNotifier {
     );
   }
 
+  // --- Herkese Açık Profil, Takip ve Dinleyiciler Arası Mesajlaşma (DM) ---
+
+  void _subscribeDirectChats(String uid) {
+    _directChatsSub?.cancel();
+    _directChatsSub = FirebaseFirestore.instance
+        .collection('direct_chats')
+        .where('participants', arrayContains: uid)
+        .snapshots()
+        .listen(
+      (snap) {
+        final list = <DirectChatThread>[];
+        for (final doc in snap.docs) {
+          final d = doc.data();
+          final participants = (d['participants'] as List?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const <String>[];
+          if (participants.length != 2) continue;
+          final rawNames = d['participantNames'];
+          final names = <String, String>{};
+          if (rawNames is Map) {
+            rawNames.forEach((k, v) => names[k.toString()] = v.toString());
+          }
+          final rawAvatars = d['participantAvatars'];
+          final avatars = <String, String>{};
+          if (rawAvatars is Map) {
+            rawAvatars.forEach((k, v) => avatars[k.toString()] = v.toString());
+          }
+          final unread = (d['unreadBy'] as List?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const <String>[];
+          list.add(
+            DirectChatThread(
+              chatId: doc.id,
+              participants: participants,
+              participantNames: names,
+              participantAvatars: avatars,
+              lastMessageText: (d['lastMessageText'] ?? '').toString(),
+              lastMessageType: (d['lastMessageType'] ?? 'text').toString(),
+              lastSenderUid: (d['lastSenderUid'] ?? '').toString(),
+              lastMessageAtMs: (d['lastMessageAtMs'] as num?)?.toInt() ?? 0,
+              unreadBy: unread,
+            ),
+          );
+        }
+        list.sort((a, b) => b.lastMessageAtMs.compareTo(a.lastMessageAtMs));
+        _directChats = list;
+        notifyListeners();
+      },
+      onError: (Object e) => debugPrint('Direkt mesajlar dinleme uyarısı: $e'),
+    );
+  }
+
+  Future<void> publishMyPublicProfile() async {
+    final u = _user;
+    if (!_firebaseAvailable || u == null) return;
+    final name = (_music.myProfile['displayName']?.trim().isNotEmpty == true)
+        ? _music.myProfile['displayName']!.trim()
+        : (u.displayName ?? '').trim();
+    if (name.isEmpty) return;
+    final bio = (_music.myProfile['bio'] ?? '').trim();
+    final avatar = (_music.myProfile['avatarDataUrl'] ?? u.photoURL ?? '').trim();
+    final role = _music.isListenerAccount ? 'listener' : 'artist';
+    try {
+      await FirebaseFirestore.instance.collection('public_profiles').doc(u.uid).set(
+        {
+          'uid': u.uid,
+          'displayName': name.length > 80 ? name.substring(0, 80) : name,
+          'artistKey': normalizeArtistKey(name),
+          'bio': bio.length > 240 ? bio.substring(0, 240) : bio,
+          'accountRole': role,
+          'avatarDataUrl': avatar,
+          'isVerifiedAdmin': isAdmin,
+          'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
+        },
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      debugPrint('Public profile yazma uyarısı: $e');
+    }
+  }
+
+  Future<void> toggleCloudArtistFollow(String artist, bool follow) async {
+    final u = _user;
+    if (!_firebaseAvailable || u == null) return;
+    final key = normalizeArtistKey(artist);
+    if (key.isEmpty) return;
+    final followId = '${u.uid}__$key';
+    final ref = FirebaseFirestore.instance.collection('artist_follows').doc(followId);
+    try {
+      if (follow) {
+        await ref.set({
+          'followerUid': u.uid,
+          'artistName': artist.trim(),
+          'artistKey': key,
+          'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+        });
+      } else {
+        await ref.delete();
+      }
+    } catch (e) {
+      debugPrint('Bulut takip güncelleme uyarısı: $e');
+    }
+  }
+
+  Stream<List<DirectChatMessage>> streamDirectChatMessages(String chatId) {
+    if (!_firebaseAvailable) return const Stream.empty();
+    return FirebaseFirestore.instance
+        .collection('direct_chats')
+        .doc(chatId)
+        .collection('messages')
+        .orderBy('createdAtMs', descending: false)
+        .limit(120)
+        .snapshots()
+        .map(
+          (snap) => snap.docs.map((doc) {
+            final d = doc.data();
+            return DirectChatMessage(
+              id: doc.id,
+              senderUid: (d['senderUid'] ?? '').toString(),
+              senderName: (d['senderName'] ?? 'Dinleyici').toString(),
+              type: (d['type'] ?? 'text').toString(),
+              text: (d['text'] ?? '').toString(),
+              trackId: d['trackId']?.toString(),
+              trackTitle: d['trackTitle']?.toString(),
+              trackArtist: d['trackArtist']?.toString(),
+              trackCoverUrl: d['trackCoverUrl']?.toString(),
+              roomCode: d['roomCode']?.toString(),
+              createdAtMs: (d['createdAtMs'] as num?)?.toInt() ?? 0,
+            );
+          }).toList(),
+        );
+  }
+
+  Future<void> sendDirectMessage({
+    required String peerUid,
+    required String peerName,
+    String? peerAvatar,
+    required String type,
+    required String text,
+    String? trackId,
+    String? trackTitle,
+    String? trackArtist,
+    String? trackCoverUrl,
+    String? roomCode,
+  }) async {
+    final u = _user;
+    if (!_firebaseAvailable || u == null) return;
+    final myName = (_music.myProfile['displayName']?.trim().isNotEmpty == true)
+        ? _music.myProfile['displayName']!.trim()
+        : (u.displayName ?? 'Dinleyici').trim();
+    final myAvatar = (_music.myProfile['avatarDataUrl'] ?? u.photoURL ?? '').trim();
+    final chatId = buildDirectChatId(u.uid, peerUid);
+    final participants =
+        u.uid.compareTo(peerUid) < 0 ? [u.uid, peerUid] : [peerUid, u.uid];
+    final chatRef = FirebaseFirestore.instance.collection('direct_chats').doc(chatId);
+    final existing = await chatRef.get();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final cleanText = text.trim().length > 1000
+        ? text.trim().substring(0, 1000)
+        : text.trim();
+
+    if (!existing.exists) {
+      await chatRef.set({
+        'participants': participants,
+        'participantNames': {
+          u.uid: myName.length > 80 ? myName.substring(0, 80) : myName,
+          peerUid: peerName.length > 80 ? peerName.substring(0, 80) : peerName,
+        },
+        'participantAvatars': {
+          u.uid: myAvatar,
+          peerUid: peerAvatar ?? '',
+        },
+        'lastMessageText': '',
+        'lastMessageType': 'text',
+        'lastSenderUid': '',
+        'lastMessageAtMs': now,
+        'unreadBy': <String>[],
+      });
+    }
+
+    final msgPayload = <String, dynamic>{
+      'senderUid': u.uid,
+      'senderName': myName.length > 80 ? myName.substring(0, 80) : myName,
+      'type': type,
+      'text': cleanText,
+      'createdAtMs': now,
+    };
+    if (type == 'track') {
+      msgPayload['trackId'] = trackId ?? '';
+      msgPayload['trackTitle'] = trackTitle ?? '';
+      msgPayload['trackArtist'] = trackArtist ?? '';
+      if (trackCoverUrl != null && trackCoverUrl.isNotEmpty) {
+        msgPayload['trackCoverUrl'] = trackCoverUrl;
+      }
+    } else if (type == 'room_invite') {
+      msgPayload['roomCode'] = roomCode ?? '';
+      msgPayload['trackTitle'] = trackTitle ?? '';
+      msgPayload['trackArtist'] = trackArtist ?? '';
+    }
+
+    await chatRef.collection('messages').add(msgPayload);
+
+    final preview = type == 'track'
+        ? '🎵 ${trackTitle ?? 'Şarkı önerisi'}'
+        : type == 'room_invite'
+            ? '📻 Beraber dinle daveti (${roomCode ?? ''})'
+            : cleanText;
+
+    await chatRef.update({
+      'participantNames': {
+        u.uid: myName.length > 80 ? myName.substring(0, 80) : myName,
+        peerUid: peerName.length > 80 ? peerName.substring(0, 80) : peerName,
+      },
+      'participantAvatars': {
+        u.uid: myAvatar,
+        peerUid: peerAvatar ?? '',
+      },
+      'lastMessageText': preview.length > 300 ? preview.substring(0, 300) : preview,
+      'lastMessageType': type,
+      'lastSenderUid': u.uid,
+      'lastMessageAtMs': now,
+      'unreadBy': FieldValue.arrayUnion([peerUid]),
+    });
+  }
+
+  Future<void> markDirectChatRead(String chatId) async {
+    final u = _user;
+    if (!_firebaseAvailable || u == null) return;
+    try {
+      await FirebaseFirestore.instance
+          .collection('direct_chats')
+          .doc(chatId)
+          .update({'unreadBy': FieldValue.arrayRemove([u.uid])});
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     _debounceTimer?.cancel();
@@ -771,6 +1209,9 @@ class CloudSyncService extends ChangeNotifier {
     _docSub?.cancel();
     _commentsSub?.cancel();
     _tracksSub?.cancel();
+    _publicProfilesSub?.cancel();
+    _followsSub?.cancel();
+    _directChatsSub?.cancel();
     super.dispose();
   }
 }
