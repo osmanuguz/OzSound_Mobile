@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +10,7 @@ import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../widgets/auth_sheet.dart';
+import '../widgets/oz_glass.dart';
 import '../widgets/qr_share_sheet.dart';
 import '../widgets/studio_tools_card.dart';
 import '../widgets/waveform_bars.dart';
@@ -824,18 +827,34 @@ class _HomeScreenState extends State<HomeScreen> {
     final cloud = context.watch<CloudSyncService>();
     final dark = music.darkMode;
 
-    final bg = dark ? const Color(0xFF09090B) : const Color(0xFFFAFAFA);
-    final surface = dark ? const Color(0xFF141418) : Colors.white;
-    final border = dark ? Colors.white.withValues(alpha: 0.09) : const Color(0xFFE5E5E5);
+    final surface = dark
+        ? Colors.white.withValues(alpha: 0.045)
+        : Colors.white.withValues(alpha: 0.88);
+    final border = dark
+        ? Colors.white.withValues(alpha: 0.10)
+        : const Color(0xFFE5E5E5);
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
-    final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
+    final muted = dark ? const Color(0xFF9CA3AF) : const Color(0xFF6B6B6B);
 
-    return Scaffold(
-      backgroundColor: bg,
+    return OzAmbientBackground(
+      darkMode: dark,
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: bg,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         foregroundColor: fg,
         elevation: 0,
+        flexibleSpace: ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+            child: Container(
+              color: dark
+                  ? const Color(0xFF0A0A0E).withValues(alpha: 0.78)
+                  : Colors.white.withValues(alpha: 0.88),
+            ),
+          ),
+        ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(height: 1, color: border),
@@ -1083,21 +1102,29 @@ class _HomeScreenState extends State<HomeScreen> {
             _buildMiniPlayer(music, dark, surface, border, fg, muted),
         ],
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: border))),
-        child: BottomNavigationBar(
-          currentIndex:
-              (cloud.user != null && !cloud.isAdmin && music.isListenerAccount && _tabIndex >= 4)
-                  ? 0
-                  : _tabIndex,
-          onTap: (i) => setState(() => _tabIndex = i),
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: bg,
-          selectedItemColor: const Color(0xFFFF5500),
-          unselectedItemColor: muted,
-          selectedFontSize: 11,
-          unselectedFontSize: 11,
-          elevation: 0,
+      bottomNavigationBar: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          child: Container(
+            decoration: BoxDecoration(
+              color: dark
+                  ? const Color(0xFF0A0A0E).withValues(alpha: 0.84)
+                  : Colors.white.withValues(alpha: 0.90),
+              border: Border(top: BorderSide(color: border)),
+            ),
+            child: BottomNavigationBar(
+              currentIndex:
+                  (cloud.user != null && !cloud.isAdmin && music.isListenerAccount && _tabIndex >= 4)
+                      ? 0
+                      : _tabIndex,
+              onTap: (i) => setState(() => _tabIndex = i),
+              type: BottomNavigationBarType.fixed,
+              backgroundColor: Colors.transparent,
+              selectedItemColor: const Color(0xFFFF5500),
+              unselectedItemColor: muted,
+              selectedFontSize: 11,
+              unselectedFontSize: 11,
+              elevation: 0,
           items: [
             BottomNavigationBarItem(
               icon: const Icon(Icons.explore_outlined, size: 20),
@@ -1121,8 +1148,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: AppStrings.of(music.lang, 'studio'),
               ),
           ],
+            ),
+          ),
         ),
       ),
+    ),
     );
   }
 
@@ -2393,69 +2423,120 @@ class _HomeScreenState extends State<HomeScreen> {
         ? (music.position.inSeconds / totalSec).clamp(0.0, 1.0)
         : 0.0;
 
-    return InkWell(
-      onTap: _openNowPlaying,
-      child: Container(
-        decoration: BoxDecoration(
-          color: surface,
-          border: Border(top: BorderSide(color: border)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            LinearProgressIndicator(
-              value: progress,
-              minHeight: 2,
-              backgroundColor: border,
-              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFF5500)),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: fg,
+    final coverImg = decodeDataUrlImage(track.coverImageUrl);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+      child: InkWell(
+        onTap: _openNowPlaying,
+        borderRadius: BorderRadius.circular(20),
+        child: OzGlassBar(
+          darkMode: dark,
+          borderRadius: 20,
+          padding: EdgeInsets.zero,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 8, 6),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        gradient: coverImg == null
+                            ? const LinearGradient(
+                                colors: [Color(0xFFFF5500), Color(0xFF3A1608)],
+                              )
+                            : null,
+                        image: coverImg != null
+                            ? DecorationImage(image: coverImg, fit: BoxFit.cover)
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      child: coverImg == null
+                          ? Text(
+                              track.title.isNotEmpty ? track.title[0].toUpperCase() : 'O',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: fg,
+                            ),
                           ),
-                        ),
-                        Text(
-                          '${track.artist} · ${music.spatialMode.label} · ${music.playbackRate}x',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: muted),
-                        ),
-                      ],
+                          Text(
+                            '${track.artist} · ${formatTime(music.position.inSeconds.clamp(0, totalSec))} / ${formatTime(totalSec)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                              color: muted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    onPressed: music.playPrev,
-                    icon: Icon(Icons.skip_previous_rounded, size: 22, color: fg),
-                  ),
-                  IconButton(
-                    onPressed: music.togglePlayPause,
-                    icon: Icon(
-                      music.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
-                      size: 32,
-                      color: const Color(0xFFFF5500),
+                    IconButton(
+                      onPressed: music.playPrev,
+                      icon: Icon(Icons.skip_previous_rounded, size: 22, color: fg),
                     ),
-                  ),
-                  IconButton(
-                    onPressed: music.playNext,
-                    icon: Icon(Icons.skip_next_rounded, size: 22, color: fg),
-                  ),
-                ],
+                    InkWell(
+                      onTap: music.togglePlayPause,
+                      borderRadius: BorderRadius.circular(99),
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFF5500),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFFF5500).withValues(alpha: 0.45),
+                              blurRadius: 12,
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          music.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                          size: 22,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: music.playNext,
+                      icon: Icon(Icons.skip_next_rounded, size: 22, color: fg),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              LinearProgressIndicator(
+                value: progress,
+                minHeight: 2.5,
+                backgroundColor: border,
+                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFF5500)),
+              ),
+            ],
+          ),
         ),
       ),
     );

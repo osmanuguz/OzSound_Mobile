@@ -58,7 +58,7 @@ class OzSoundApp extends StatelessWidget {
               useMaterial3: true,
               brightness: dark ? Brightness.dark : Brightness.light,
               scaffoldBackgroundColor:
-                  dark ? const Color(0xFF0C0C0C) : const Color(0xFFFAFAFA),
+                  dark ? const Color(0xFF08080A) : const Color(0xFFFAFAFA),
               colorScheme: ColorScheme.fromSeed(
                 seedColor: const Color(0xFFFF5500),
                 brightness: dark ? Brightness.dark : Brightness.light,
