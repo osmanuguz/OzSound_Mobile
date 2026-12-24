@@ -805,6 +805,37 @@ class _TrackDetailScreenState extends State<TrackDetailScreen> {
                                   },
                                   icon: Icon(Icons.auto_awesome_motion_outlined, color: fg),
                                 ),
+                                IconButton(
+                                  tooltip: isEn ? 'Add to Up Next' : 'Sıradaki Olarak Ekle',
+                                  onPressed: () {
+                                    music.addToUpNext(track.id);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('"${track.title}" sıradaki olarak eklendi'),
+                                        duration: const Duration(seconds: 1),
+                                      ),
+                                    );
+                                  },
+                                  icon: Icon(
+                                    Icons.queue_play_next_rounded,
+                                    color: music.upNextIds.contains(track.id) ? accent : fg,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Embed Kodu Kopyala',
+                                  onPressed: () {
+                                    final embedCode =
+                                        '<iframe src="https://ozsound.com/?embed=1&track=${Uri.encodeComponent(track.id)}" width="100%" height="166" style="border:0;border-radius:8px;" loading="lazy"></iframe>';
+                                    Clipboard.setData(ClipboardData(text: embedCode));
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Embed iframe kodu panoya kopyalandı'),
+                                        duration: Duration(seconds: 2),
+                                      ),
+                                    );
+                                  },
+                                  icon: Icon(Icons.code_rounded, color: fg),
+                                ),
                               ],
                             ),
                           ],
