@@ -34,6 +34,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _tabIndex = 0;
   int _seenNotifCount = 0;
+  String? _expandedToolsTrackId;
   final _playlistCtrl = TextEditingController();
 
   @override
@@ -1821,162 +1822,237 @@ class _HomeScreenState extends State<HomeScreen> {
                     await music.seek(Duration(seconds: (frac * totalSec).round()));
                   },
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    InkWell(
-                      onTap: () => music.toggleLike(track.id),
-                      child: Row(
-                        children: [
-                          Icon(
-                            track.likedByMe ? Icons.favorite : Icons.favorite_border,
-                            size: 16,
-                            color: track.likedByMe ? const Color(0xFFFF5500) : muted,
+                const SizedBox(height: 10),
+                // Web tasarımı: cam hap aksiyon satırı + açılır Paylaş & Araçlar cam paneli
+                Builder(
+                  builder: (_) {
+                    final toolsOpen = _expandedToolsTrackId == track.id;
+                    final inUpNext = music.upNextIds.contains(track.id);
+                    final isOffline = music.offlineTrackIds.contains(track.id);
+                    final pillBg = dark
+                        ? Colors.white.withValues(alpha: 0.045)
+                        : Colors.white;
+                    const accent = Color(0xFFFF5500);
+
+                    Widget glassPill({
+                      required VoidCallback onTap,
+                      required IconData icon,
+                      String? label,
+                      bool active = false,
+                      Color? iconColor,
+                      Color? labelColor,
+                    }) {
+                      return InkWell(
+                        onTap: onTap,
+                        borderRadius: BorderRadius.circular(99),
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: label != null ? 10 : 8,
+                            vertical: 6,
                           ),
-                          const SizedBox(width: 4),
-                          Text('${track.likes}', style: TextStyle(fontSize: 12, color: muted)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    InkWell(
-                      onTap: () => _openTrackDetails(track),
-                      child: Row(
-                        children: [
-                          Icon(Icons.chat_bubble_outline, size: 15, color: muted),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${track.comments.length}',
-                            style: TextStyle(fontSize: 12, color: muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    InkWell(
-                      onTap: () {
-                        Clipboard.setData(
-                          ClipboardData(
-                            text: 'https://ozsound.com/#track=${track.id}',
-                          ),
-                        );
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Parça bağlantısı kopyalandı'),
-                            duration: Duration(seconds: 1),
-                          ),
-                        );
-                      },
-                      child: Icon(Icons.share_outlined, size: 15, color: muted),
-                    ),
-                    const SizedBox(width: 16),
-                    InkWell(
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => StoryShareSheet(track: track),
-                          ),
-                        );
-                      },
-                      child: Row(
-                        children: [
-                          Icon(Icons.auto_awesome_motion_outlined, size: 15, color: muted),
-                          const SizedBox(width: 3),
-                          Text('Story', style: TextStyle(fontSize: 11, color: muted)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    InkWell(
-                      onTap: () {
-                        music.addToUpNext(track.id);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('"${track.title}" sıradaki olarak eklendi'),
-                            duration: const Duration(seconds: 1),
-                          ),
-                        );
-                      },
-                      child: Icon(
-                        Icons.queue_play_next_rounded,
-                        size: 16,
-                        color: music.upNextIds.contains(track.id)
-                            ? const Color(0xFFFF5500)
-                            : muted,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    InkWell(
-                      onTap: () {
-                        showQrShareSheet(
-                          context,
-                          title: track.title,
-                          subtitle: track.artist,
-                          url: 'https://ozsound.com/?track=${Uri.encodeComponent(track.id)}',
-                          darkMode: dark,
-                        );
-                      },
-                      child: Icon(Icons.qr_code_2_rounded, size: 16, color: muted),
-                    ),
-                    const SizedBox(width: 14),
-                    InkWell(
-                      onTap: () {
-                        final embedCode =
-                            '<iframe src="https://ozsound.com/?embed=1&track=${Uri.encodeComponent(track.id)}" width="100%" height="166" style="border:0;border-radius:8px;" loading="lazy"></iframe>';
-                        Clipboard.setData(ClipboardData(text: embedCode));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Embed iframe kodu panoya kopyalandı'),
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                      child: Icon(Icons.code_rounded, size: 16, color: muted),
-                    ),
-                    const SizedBox(width: 16),
-                    InkWell(
-                      onTap: () async {
-                        final saved = await music.toggleOfflineDownload(track.id);
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              saved
-                                  ? 'Çevrimdışı dinleme için indirildi'
-                                  : 'Çevrimdışı önbellekten kaldırıldı',
+                          decoration: BoxDecoration(
+                            color: active ? accent.withValues(alpha: 0.16) : pillBg,
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(
+                              color: active ? accent.withValues(alpha: 0.55) : border,
                             ),
-                            duration: const Duration(seconds: 1),
                           ),
-                        );
-                      },
-                      child: Icon(
-                        music.offlineTrackIds.contains(track.id)
-                            ? Icons.offline_pin_rounded
-                            : Icons.download_outlined,
-                        size: 16,
-                        color: music.offlineTrackIds.contains(track.id)
-                            ? const Color(0xFF10B981)
-                            : muted,
-                      ),
-                    ),
-                    if (_canManageTrack(track)) ...[
-                      const SizedBox(width: 14),
-                      InkWell(
-                        onTap: () => _openEditTrackSheet(track),
-                        child: Icon(Icons.edit_outlined, size: 16, color: muted),
-                      ),
-                      const SizedBox(width: 14),
-                      InkWell(
-                        onTap: () => _confirmDeleteTrack(track),
-                        child: Icon(Icons.delete_outline, size: 16, color: muted),
-                      ),
-                    ],
-                    const Spacer(),
-                    Text(
-                      '${track.plays} dinlenme',
-                      style: TextStyle(fontSize: 11, color: muted),
-                    ),
-                  ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                icon,
+                                size: 14,
+                                color: iconColor ?? (active ? accent : muted),
+                              ),
+                              if (label != null) ...[
+                                const SizedBox(width: 5),
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: labelColor ?? (active ? accent : fg),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            glassPill(
+                              onTap: () => music.toggleLike(track.id),
+                              icon: track.likedByMe
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              label: '${track.likes}',
+                              active: track.likedByMe,
+                            ),
+                            const SizedBox(width: 6),
+                            glassPill(
+                              onTap: () => _openTrackDetails(track),
+                              icon: Icons.chat_bubble_outline_rounded,
+                              label: '${track.comments.length}',
+                            ),
+                            const SizedBox(width: 6),
+                            glassPill(
+                              onTap: () {
+                                Clipboard.setData(
+                                  ClipboardData(
+                                    text: 'https://ozsound.com/?track=${Uri.encodeComponent(track.id)}',
+                                  ),
+                                );
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Parça bağlantısı kopyalandı'),
+                                    duration: Duration(seconds: 1),
+                                  ),
+                                );
+                              },
+                              icon: Icons.share_outlined,
+                            ),
+                            const SizedBox(width: 6),
+                            glassPill(
+                              onTap: () => setState(() {
+                                _expandedToolsTrackId = toolsOpen ? null : track.id;
+                              }),
+                              icon: Icons.more_horiz_rounded,
+                              active: toolsOpen,
+                            ),
+                            const Spacer(),
+                            Text(
+                              '${track.plays} ${music.lang == 'en' ? 'plays' : 'dinlenme'}',
+                              style: TextStyle(fontSize: 11, color: muted),
+                            ),
+                          ],
+                        ),
+                        if (toolsOpen) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: dark
+                                  ? Colors.white.withValues(alpha: 0.035)
+                                  : const Color(0xFFF6F6F7),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: border),
+                            ),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                glassPill(
+                                  onTap: () {
+                                    music.addToUpNext(track.id);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('"${track.title}" sıradaki olarak eklendi'),
+                                        duration: const Duration(seconds: 1),
+                                      ),
+                                    );
+                                  },
+                                  icon: Icons.queue_play_next_rounded,
+                                  label: inUpNext
+                                      ? (music.lang == 'en' ? 'Queued' : 'Sırada')
+                                      : (music.lang == 'en' ? 'Up Next' : 'Sıradaki'),
+                                  active: inUpNext,
+                                  iconColor: accent,
+                                ),
+                                glassPill(
+                                  onTap: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => StoryShareSheet(track: track),
+                                      ),
+                                    );
+                                  },
+                                  icon: Icons.auto_awesome_motion_outlined,
+                                  label: 'Story',
+                                  iconColor: accent,
+                                ),
+                                glassPill(
+                                  onTap: () {
+                                    showQrShareSheet(
+                                      context,
+                                      title: track.title,
+                                      subtitle: track.artist,
+                                      url:
+                                          'https://ozsound.com/?track=${Uri.encodeComponent(track.id)}',
+                                      darkMode: dark,
+                                    );
+                                  },
+                                  icon: Icons.qr_code_2_rounded,
+                                  label: 'QR',
+                                  iconColor: accent,
+                                ),
+                                glassPill(
+                                  onTap: () {
+                                    final embedCode =
+                                        '<iframe src="https://ozsound.com/?embed=1&track=${Uri.encodeComponent(track.id)}" width="100%" height="166" style="border:0;border-radius:8px;" loading="lazy"></iframe>';
+                                    Clipboard.setData(ClipboardData(text: embedCode));
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Embed iframe kodu panoya kopyalandı'),
+                                        duration: Duration(seconds: 2),
+                                      ),
+                                    );
+                                  },
+                                  icon: Icons.code_rounded,
+                                  label: 'Embed',
+                                  iconColor: accent,
+                                ),
+                                glassPill(
+                                  onTap: () async {
+                                    final saved = await music.toggleOfflineDownload(track.id);
+                                    if (!mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          saved
+                                              ? 'Çevrimdışı dinleme için indirildi'
+                                              : 'Çevrimdışı önbellekten kaldırıldı',
+                                        ),
+                                        duration: const Duration(seconds: 1),
+                                      ),
+                                    );
+                                  },
+                                  icon: isOffline
+                                      ? Icons.offline_pin_rounded
+                                      : Icons.download_outlined,
+                                  label: isOffline
+                                      ? (music.lang == 'en' ? 'Downloaded' : 'İndirildi')
+                                      : (music.lang == 'en' ? 'Download' : 'İndir'),
+                                  iconColor: isOffline ? const Color(0xFF10B981) : accent,
+                                ),
+                                if (_canManageTrack(track)) ...[
+                                  glassPill(
+                                    onTap: () => _openEditTrackSheet(track),
+                                    icon: Icons.edit_outlined,
+                                    label: music.lang == 'en' ? 'Edit' : 'Düzenle',
+                                    iconColor: accent,
+                                  ),
+                                  glassPill(
+                                    onTap: () => _confirmDeleteTrack(track),
+                                    icon: Icons.delete_outline,
+                                    label: music.lang == 'en' ? 'Delete' : 'Sil',
+                                    iconColor: Colors.redAccent,
+                                    labelColor: Colors.redAccent,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
