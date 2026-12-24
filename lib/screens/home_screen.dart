@@ -23,6 +23,7 @@ import 'listening_room_screen.dart';
 import 'now_playing_sheet.dart';
 import 'open_mic_screen.dart';
 import 'story_share_sheet.dart';
+import 'track_detail_screen.dart';
 import 'upload_track_sheet.dart';
 import 'user_profile_screen.dart';
 import 'welcome_intro_screen.dart';
@@ -2011,7 +2012,145 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             },
           ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
+        // KONSEPT C — EDİTORYAL KARE KAPAK VİTRİNİ (Basınca Sinematik Parça Detayı açılır)
+        if (list.isNotEmpty) ...[
+          Row(
+            children: [
+              const Icon(Icons.album_rounded, size: 15, color: Color(0xFFFF5500)),
+              const SizedBox(width: 6),
+              Text(
+                music.lang == 'en' ? 'Featured Releases' : 'Öne Çıkan Parçalar',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: fg),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 204,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: list.take(12).length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (_, i) {
+                final t = list[i];
+                final isCurr = music.activeTrackId == t.id;
+                final cover = decodeDataUrlImage(t.coverImageUrl);
+                return InkWell(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TrackDetailScreen(track: t),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    width: 142,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Stack(
+                          children: [
+                            Container(
+                              width: 142,
+                              height: 142,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isCurr
+                                      ? const Color(0xFFFF5500)
+                                      : (dark
+                                          ? Colors.white.withValues(alpha: 0.10)
+                                          : border),
+                                  width: isCurr ? 1.5 : 1,
+                                ),
+                                gradient: cover == null
+                                    ? const LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [Color(0xFFFF5500), Color(0xFF23100A)],
+                                      )
+                                    : null,
+                                image: cover != null
+                                    ? DecorationImage(image: cover, fit: BoxFit.cover)
+                                    : null,
+                              ),
+                              alignment: Alignment.center,
+                              child: cover == null
+                                  ? Text(
+                                      t.title.length >= 2
+                                          ? t.title.substring(0, 2).toUpperCase()
+                                          : t.title.toUpperCase(),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 28,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            Positioned(
+                              right: 8,
+                              bottom: 8,
+                              child: InkWell(
+                                onTap: () => isCurr
+                                    ? music.togglePlayPause()
+                                    : music.playTrack(t.id),
+                                borderRadius: BorderRadius.circular(99),
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFF5500),
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.45),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Icon(
+                                    isCurr && music.isPlaying
+                                        ? Icons.pause_rounded
+                                        : Icons.play_arrow_rounded,
+                                    color: Colors.white,
+                                    size: 21,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          t.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: isCurr ? const Color(0xFFFF5500) : fg,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          t.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, color: muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
         // Web'deki gibi Keşfetmeye Değer Sanatçılar öneri şeridi
         Builder(
           builder: (_) {
@@ -2538,14 +2677,23 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            track.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: fg,
+                          InkWell(
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => TrackDetailScreen(track: track),
+                                ),
+                              );
+                            },
+                            child: Text(
+                              track.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: isCurrent ? const Color(0xFFFF5500) : fg,
+                              ),
                             ),
                           ),
                           InkWell(

@@ -392,11 +392,13 @@ class MusicProvider extends ChangeNotifier {
     String artist, {
     String? bio,
     String? avatarDataUrl,
+    String? bannerDataUrl,
     String? ownerUid,
     String? eventsJson,
     String? supportIban,
     String? supportLink,
     bool removeAvatar = false,
+    bool removeBanner = false,
   }) {
     final prev = Map<String, String>.from(_artistProfiles[artist] ?? {});
     if (bio != null) prev['bio'] = bio.trim();
@@ -421,6 +423,11 @@ class MusicProvider extends ChangeNotifier {
     } else if (avatarDataUrl != null) {
       prev['avatarDataUrl'] = avatarDataUrl;
     }
+    if (removeBanner) {
+      prev.remove('bannerDataUrl');
+    } else if (bannerDataUrl != null) {
+      prev['bannerDataUrl'] = bannerDataUrl;
+    }
     _artistProfiles = {..._artistProfiles, artist: prev};
     _saveLocalState();
     notifyListeners();
@@ -434,8 +441,10 @@ class MusicProvider extends ChangeNotifier {
     String? youtube,
     String? website,
     String? avatarDataUrl,
+    String? bannerDataUrl,
     String? ownerUid,
     bool removeAvatar = false,
+    bool removeBanner = false,
   }) {
     final next = Map<String, String>.from(_myProfile);
     if (displayName != null) next['displayName'] = displayName.trim();
@@ -451,6 +460,11 @@ class MusicProvider extends ChangeNotifier {
     } else if (avatarDataUrl != null) {
       next['avatarDataUrl'] = avatarDataUrl;
     }
+    if (removeBanner) {
+      next.remove('bannerDataUrl');
+    } else if (bannerDataUrl != null) {
+      next['bannerDataUrl'] = bannerDataUrl;
+    }
     _myProfile = next;
     final artistKey = (next['displayName'] ?? '').trim();
     if (artistKey.isNotEmpty && next['accountRole'] != 'listener') {
@@ -464,6 +478,11 @@ class MusicProvider extends ChangeNotifier {
         prevArtist.remove('avatarDataUrl');
       } else if (next['avatarDataUrl'] != null) {
         prevArtist['avatarDataUrl'] = next['avatarDataUrl']!;
+      }
+      if (removeBanner) {
+        prevArtist.remove('bannerDataUrl');
+      } else if (next['bannerDataUrl'] != null) {
+        prevArtist['bannerDataUrl'] = next['bannerDataUrl']!;
       }
       _artistProfiles = {..._artistProfiles, artistKey: prevArtist};
     }
