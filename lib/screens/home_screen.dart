@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -295,6 +293,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ownerUid: cloud.user?.uid,
                   );
                   savedRole = selectedRole;
+                  cloud.saveCloudStateNow();
                   Navigator.of(ctx).pop();
                 },
                 child: Text(isArtist ? 'Sanatçı Olarak Başla' : 'Dinleyici Olarak Başla'),
@@ -836,323 +835,490 @@ class _HomeScreenState extends State<HomeScreen> {
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
     final muted = dark ? const Color(0xFF9CA3AF) : const Color(0xFF6B6B6B);
 
+    final isListener = cloud.user != null && !cloud.isAdmin && music.isListenerAccount;
+    final safeTabIndex = (isListener && _tabIndex >= 4) ? 0 : _tabIndex;
+    final hasUnreadNotifs =
+        music.tracks.fold<int>(0, (s, t) => s + t.comments.length) > _seenNotifCount;
+
     return OzAmbientBackground(
       darkMode: dark,
       child: Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
         backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        foregroundColor: fg,
-        elevation: 0,
-        flexibleSpace: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-            child: Container(
-              color: dark
-                  ? const Color(0xFF0A0A0E).withValues(alpha: 0.78)
-                  : Colors.white.withValues(alpha: 0.88),
-            ),
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: border),
-        ),
-        title: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Image.asset(
-                'assets/images/ozsound_icon.png',
-                width: 24,
-                height: 24,
-                fit: BoxFit.cover,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'OzSound',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.3,
-                color: fg,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: music.lang == 'en' ? 'Weekly Top 10' : 'Haftalık Top 10 & Trendler',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ChartsScreen(),
-                ),
-              );
-            },
-            icon: Icon(Icons.trending_up_rounded, size: 20, color: fg),
-          ),
-          // Google Girişi / Profilim
-          if (cloud.user != null)
-            Row(
-              children: [
-                InkWell(
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const UserProfileScreen(),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              // YÜZEN CAM ÜST BAR (Web mobil görünümü: sade + açılır menü)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+                child: OzGlassBar(
+                  darkMode: dark,
+                  borderRadius: 20,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(7),
+                        child: Image.asset(
+                          'assets/images/ozsound_icon.png',
+                          width: 26,
+                          height: 26,
+                          fit: BoxFit.cover,
+                        ),
                       ),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(16),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    child: Row(
-                      children: [
-                        Builder(
-                          builder: (_) {
-                            final avatar = decodeDataUrlImage(
-                              music.myProfile['avatarDataUrl'] ?? cloud.user!.photoURL,
-                            );
-                            if (avatar != null) {
-                              return CircleAvatar(
-                                radius: 10,
-                                backgroundImage: avatar,
-                              );
-                            }
-                            return Icon(
-                              Icons.cloud_done_outlined,
-                              size: 16,
-                              color: cloud.status == CloudSyncStatus.syncing
-                                  ? const Color(0xFFFF5500)
-                                  : cloud.status == CloudSyncStatus.error
-                                      ? Colors.redAccent
-                                      : const Color(0xFF10B981),
+                      const SizedBox(width: 8),
+                      Text(
+                        'OzSound',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                          color: fg,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (!isListener)
+                        IconButton(
+                          tooltip: 'Parça Yükle',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _openUploadSheet,
+                          icon: const Icon(
+                            Icons.upload_rounded,
+                            size: 20,
+                            color: Color(0xFFFF5500),
+                          ),
+                        ),
+                      IconButton(
+                        tooltip: music.lang == 'en'
+                            ? 'Messages & Listen Together'
+                            : 'Mesajlar & Beraber Dinle',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const DirectMessagesScreen(),
+                            ),
+                          );
+                        },
+                        icon: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(Icons.chat_bubble_outline_rounded, size: 19, color: fg),
+                            if (cloud.unreadDmCount > 0)
+                              Positioned(
+                                right: -4,
+                                top: -4,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFFF5500),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Text(
+                                    cloud.unreadDmCount > 9 ? '9+' : '${cloud.unreadDmCount}',
+                                    style: const TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Bildirimler',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _openNotificationsSheet(music),
+                        icon: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(Icons.notifications_none_rounded, size: 20, color: fg),
+                            if (hasUnreadNotifs)
+                              Positioned(
+                                right: -1,
+                                top: -1,
+                                child: Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFFF5500),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      if (cloud.user != null)
+                        InkWell(
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const UserProfileScreen(),
+                              ),
                             );
                           },
+                          borderRadius: BorderRadius.circular(99),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: surface,
+                              borderRadius: BorderRadius.circular(99),
+                              border: Border.all(color: border),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Builder(
+                                  builder: (_) {
+                                    final avatar = decodeDataUrlImage(
+                                      music.myProfile['avatarDataUrl'] ?? cloud.user!.photoURL,
+                                    );
+                                    if (avatar != null) {
+                                      return CircleAvatar(
+                                        radius: 10,
+                                        backgroundImage: avatar,
+                                      );
+                                    }
+                                    return Icon(
+                                      Icons.cloud_done_outlined,
+                                      size: 15,
+                                      color: cloud.status == CloudSyncStatus.syncing
+                                          ? const Color(0xFFFF5500)
+                                          : cloud.status == CloudSyncStatus.error
+                                              ? Colors.redAccent
+                                              : const Color(0xFF10B981),
+                                    );
+                                  },
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  ((music.myProfile['displayName'] ?? '').trim().isNotEmpty
+                                          ? music.myProfile['displayName']!
+                                          : (cloud.user!.displayName ?? 'Hesap'))
+                                      .split(' ')
+                                      .first,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: fg,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        InkWell(
+                          onTap: cloud.busy
+                              ? null
+                              : () async {
+                                  final signedIn = await showAuthSheet(context);
+                                  if (!mounted || !signedIn) return;
+                                  await cloud.waitForInitialCloudSync();
+                                  if (!mounted) return;
+                                  final latestMusic = context.read<MusicProvider>();
+                                  if (cloud.user != null &&
+                                      !cloud.isAdmin &&
+                                      (latestMusic.myProfile['accountRole'] ?? '').trim().isEmpty) {
+                                    await _openArtistSetupDialog();
+                                  }
+                                },
+                          borderRadius: BorderRadius.circular(99),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF5500).withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(99),
+                              border: Border.all(
+                                color: const Color(0xFFFF5500).withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.login_rounded,
+                                  size: 15,
+                                  color: Color(0xFFFF5500),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  music.lang == 'en' ? 'Sign In' : 'Giriş',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFFFF5500),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        const SizedBox(width: 5),
-                        Text(
-                          ((music.myProfile['displayName'] ?? '').trim().isNotEmpty
-                                  ? music.myProfile['displayName']!
-                                  : (cloud.user!.displayName ?? 'Hesap'))
-                              .split(' ')
-                              .first,
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+                      const SizedBox(width: 4),
+                      // Web'deki gibi Açılır Menü (☰)
+                      PopupMenuButton<String>(
+                        tooltip: music.lang == 'en' ? 'Menu' : 'Menü',
+                        color: dark ? const Color(0xFF14141A) : Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          side: BorderSide(color: border),
                         ),
-                      ],
-                    ),
+                        onSelected: (val) {
+                          switch (val) {
+                            case 'profile':
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const UserProfileScreen(),
+                                ),
+                              );
+                              break;
+                            case 'charts':
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const ChartsScreen(),
+                                ),
+                              );
+                              break;
+                            case 'room':
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const ListeningRoomScreen(),
+                                ),
+                              );
+                              break;
+                            case 'collab':
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const CollabBoardScreen(),
+                                ),
+                              );
+                              break;
+                            case 'intro':
+                              _openWelcomeIntro(markSeen: true);
+                              break;
+                            case 'settings':
+                              _openSettingsSheet();
+                              break;
+                            case 'theme':
+                              music.toggleDarkMode();
+                              break;
+                            case 'logout':
+                              cloud.signOut();
+                              break;
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          if (cloud.user != null)
+                            PopupMenuItem(
+                              value: 'profile',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.person_outline_rounded, size: 18, color: fg),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    music.lang == 'en' ? 'My Profile' : 'Profilim',
+                                    style: TextStyle(fontSize: 13, color: fg),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          PopupMenuItem(
+                            value: 'charts',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.trending_up_rounded,
+                                    size: 18, color: Color(0xFFFF5500)),
+                                const SizedBox(width: 10),
+                                Text(
+                                  music.lang == 'en' ? 'Weekly Top 10' : 'Haftalık Top 10',
+                                  style: TextStyle(fontSize: 13, color: fg),
+                                ),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'room',
+                            child: Row(
+                              children: [
+                                Icon(Icons.radio_rounded, size: 18, color: fg),
+                                const SizedBox(width: 10),
+                                Text(
+                                  music.lang == 'en' ? 'Live Room' : 'Canlı Dinleme Odası',
+                                  style: TextStyle(fontSize: 13, color: fg),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (!isListener)
+                            PopupMenuItem(
+                              value: 'collab',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.handshake_outlined, size: 18, color: fg),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    music.lang == 'en' ? 'Collab Board' : 'İş Birliği (Collab)',
+                                    style: TextStyle(fontSize: 13, color: fg),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          const PopupMenuDivider(),
+                          PopupMenuItem(
+                            value: 'settings',
+                            child: Row(
+                              children: [
+                                Icon(Icons.tune_rounded, size: 18, color: muted),
+                                const SizedBox(width: 10),
+                                Text(
+                                  music.lang == 'en' ? 'Player Settings' : 'Oynatıcı Ayarları',
+                                  style: TextStyle(fontSize: 13, color: fg),
+                                ),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'theme',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  dark ? Icons.wb_sunny_outlined : Icons.dark_mode_outlined,
+                                  size: 18,
+                                  color: muted,
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  dark
+                                      ? (music.lang == 'en' ? 'Light Theme' : 'Açık Tema')
+                                      : (music.lang == 'en' ? 'Dark Theme' : 'Koyu Tema'),
+                                  style: TextStyle(fontSize: 13, color: fg),
+                                ),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'intro',
+                            child: Row(
+                              children: [
+                                Icon(Icons.help_outline_rounded, size: 18, color: muted),
+                                const SizedBox(width: 10),
+                                Text(
+                                  music.lang == 'en' ? 'About OzSound' : 'OzSound Tanıtım',
+                                  style: TextStyle(fontSize: 13, color: fg),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (cloud.user != null) ...[
+                            const PopupMenuDivider(),
+                            PopupMenuItem(
+                              value: 'logout',
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.logout_rounded,
+                                      size: 18, color: Colors.redAccent),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    music.lang == 'en' ? 'Sign Out' : 'Çıkış Yap',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.redAccent,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: surface,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: border),
+                          ),
+                          child: Icon(Icons.menu_rounded, size: 19, color: fg),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Çıkış Yap',
-                  onPressed: cloud.busy ? null : cloud.signOut,
-                  icon: Icon(Icons.logout_rounded, size: 18, color: muted),
+              ),
+
+              Expanded(
+                child: IndexedStack(
+                  index: safeTabIndex,
+                  children: [
+                    _buildDiscoverTab(music, dark, surface, border, fg, muted),
+                    _buildLibraryTab(music, dark, surface, border, fg, muted),
+                    _buildQueueTab(music, dark, surface, border, fg, muted),
+                    _buildPlaylistsTab(music, dark, surface, border, fg, muted),
+                    if (!isListener)
+                      _buildStudioTab(music, dark, surface, border, fg, muted),
+                  ],
                 ),
-              ],
-            )
-          else
-            TextButton.icon(
-              onPressed: cloud.busy
-                  ? null
-                  : () async {
-                      final signedIn = await showAuthSheet(context);
-                      if (!mounted || !signedIn) return;
-                      if (cloud.user != null &&
-                          !cloud.isAdmin &&
-                          (music.myProfile['accountRole'] ?? '').trim().isEmpty) {
-                        await Future<void>.delayed(const Duration(milliseconds: 900));
-                        if (!mounted) return;
-                        if ((context.read<MusicProvider>().myProfile['accountRole'] ?? '')
-                            .trim()
-                            .isEmpty) {
-                          await _openArtistSetupDialog();
-                        }
-                      }
-                    },
-              icon: Icon(Icons.login_rounded, size: 16, color: muted),
-              label: Text(
-                music.lang == 'en' ? 'Sign In' : 'Giriş',
-                style: TextStyle(fontSize: 12, color: fg),
               ),
-            ),
-          IconButton(
-            tooltip: 'OzSound Tanıtım',
-            onPressed: () => _openWelcomeIntro(markSeen: true),
-            icon: Icon(Icons.help_outline_rounded, size: 19, color: muted),
+              if (music.activeTrack != null)
+                _buildMiniPlayer(music, dark, surface, border, fg, muted),
+            ],
           ),
-          IconButton(
-            tooltip: music.lang == 'en' ? 'Messages & Listen Together' : 'Mesajlar & Beraber Dinle',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const DirectMessagesScreen()),
-              );
-            },
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(Icons.chat_bubble_outline_rounded, size: 19, color: muted),
-                if (cloud.unreadDmCount > 0)
-                  Positioned(
-                    right: -4,
-                    top: -4,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFF5500),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        cloud.unreadDmCount > 9 ? '9+' : '${cloud.unreadDmCount}',
-                        style: const TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
+        ),
+        // YÜZEN CAM ALT BAR (Keşfet, Kütüphane, Kuyruk, Listeler, Stüdyo)
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+            child: OzGlassBar(
+              darkMode: dark,
+              borderRadius: 22,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: BottomNavigationBar(
+                currentIndex: safeTabIndex,
+                onTap: (i) => setState(() => _tabIndex = i),
+                type: BottomNavigationBarType.fixed,
+                backgroundColor: Colors.transparent,
+                selectedItemColor: const Color(0xFFFF5500),
+                unselectedItemColor: muted,
+                selectedFontSize: 11,
+                unselectedFontSize: 11,
+                elevation: 0,
+                items: [
+                  BottomNavigationBarItem(
+                    icon: const Icon(Icons.explore_outlined, size: 20),
+                    activeIcon: const Icon(Icons.explore_rounded, size: 21),
+                    label: AppStrings.of(music.lang, 'discover'),
                   ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Canlı Dinleme Odası',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const ListeningRoomScreen()),
-              );
-            },
-            icon: Icon(Icons.radio_rounded, size: 19, color: muted),
-          ),
-          if (!(cloud.user != null && !cloud.isAdmin && music.isListenerAccount)) ...[
-            IconButton(
-              tooltip: 'İş Birliği (Collab)',
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const CollabBoardScreen()),
-                );
-              },
-              icon: Icon(Icons.handshake_outlined, size: 19, color: muted),
-            ),
-            IconButton(
-              tooltip: 'Parça Yükle',
-              onPressed: _openUploadSheet,
-              icon: const Icon(Icons.upload_rounded, size: 20, color: Color(0xFFFF5500)),
-            ),
-          ],
-          IconButton(
-            tooltip: 'Bildirimler',
-            onPressed: () => _openNotificationsSheet(music),
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(Icons.notifications_none_rounded, size: 20, color: muted),
-                if (music.tracks.fold<int>(0, (s, t) => s + t.comments.length) > _seenNotifCount)
-                  Positioned(
-                    right: -1,
-                    top: -1,
-                    child: Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFF5500),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
+                  BottomNavigationBarItem(
+                    icon: const Icon(Icons.favorite_border, size: 20),
+                    activeIcon: const Icon(Icons.favorite_rounded, size: 21),
+                    label: AppStrings.of(music.lang, 'library'),
                   ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Ayarlar',
-            onPressed: _openSettingsSheet,
-            icon: Icon(Icons.tune_rounded, size: 19, color: muted),
-          ),
-          IconButton(
-            tooltip: 'Tema',
-            onPressed: music.toggleDarkMode,
-            icon: Icon(
-              dark ? Icons.wb_sunny_outlined : Icons.dark_mode_outlined,
-              size: 19,
-              color: muted,
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: IndexedStack(
-              index: (cloud.user != null && !cloud.isAdmin && music.isListenerAccount && _tabIndex >= 4)
-                  ? 0
-                  : _tabIndex,
-              children: [
-                _buildDiscoverTab(music, dark, surface, border, fg, muted),
-                _buildLibraryTab(music, dark, surface, border, fg, muted),
-                _buildQueueTab(music, dark, surface, border, fg, muted),
-                _buildPlaylistsTab(music, dark, surface, border, fg, muted),
-                if (!(cloud.user != null && !cloud.isAdmin && music.isListenerAccount))
-                  _buildStudioTab(music, dark, surface, border, fg, muted),
-              ],
-            ),
-          ),
-          if (music.activeTrack != null)
-            _buildMiniPlayer(music, dark, surface, border, fg, muted),
-        ],
-      ),
-      bottomNavigationBar: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-          child: Container(
-            decoration: BoxDecoration(
-              color: dark
-                  ? const Color(0xFF0A0A0E).withValues(alpha: 0.84)
-                  : Colors.white.withValues(alpha: 0.90),
-              border: Border(top: BorderSide(color: border)),
-            ),
-            child: BottomNavigationBar(
-              currentIndex:
-                  (cloud.user != null && !cloud.isAdmin && music.isListenerAccount && _tabIndex >= 4)
-                      ? 0
-                      : _tabIndex,
-              onTap: (i) => setState(() => _tabIndex = i),
-              type: BottomNavigationBarType.fixed,
-              backgroundColor: Colors.transparent,
-              selectedItemColor: const Color(0xFFFF5500),
-              unselectedItemColor: muted,
-              selectedFontSize: 11,
-              unselectedFontSize: 11,
-              elevation: 0,
-          items: [
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.explore_outlined, size: 20),
-              label: AppStrings.of(music.lang, 'discover'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.favorite_border, size: 20),
-              label: AppStrings.of(music.lang, 'library'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.queue_music_rounded, size: 20),
-              label: AppStrings.of(music.lang, 'queue'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.library_music_outlined, size: 20),
-              label: AppStrings.of(music.lang, 'playlists'),
-            ),
-            if (!(cloud.user != null && !cloud.isAdmin && music.isListenerAccount))
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.bar_chart_rounded, size: 20),
-                label: AppStrings.of(music.lang, 'studio'),
+                  BottomNavigationBarItem(
+                    icon: const Icon(Icons.queue_music_rounded, size: 20),
+                    label: AppStrings.of(music.lang, 'queue'),
+                  ),
+                  BottomNavigationBarItem(
+                    icon: const Icon(Icons.library_music_outlined, size: 20),
+                    activeIcon: const Icon(Icons.library_music_rounded, size: 21),
+                    label: AppStrings.of(music.lang, 'playlists'),
+                  ),
+                  if (!isListener)
+                    BottomNavigationBarItem(
+                      icon: const Icon(Icons.bar_chart_rounded, size: 20),
+                      label: AppStrings.of(music.lang, 'studio'),
+                    ),
+                ],
               ),
-          ],
             ),
           ),
         ),
       ),
-    ),
     );
   }
 

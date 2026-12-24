@@ -135,6 +135,7 @@ class CloudSyncService extends ChangeNotifier {
   bool _busy = false;
   bool _firebaseAvailable = false;
   bool _cloudReady = false;
+  Completer<void>? _initialSyncCompleter;
   String _lastSyncedJson = '';
 
   StreamSubscription<User?>? _authSub;
@@ -227,21 +228,105 @@ class CloudSyncService extends ChangeNotifier {
     }
   }
 
+  void _completeInitialSync() {
+    if (_initialSyncCompleter != null && !_initialSyncCompleter!.isCompleted) {
+      _initialSyncCompleter!.complete();
+    }
+  }
+
+  /// Giriş sonrası bulut profilinin (`users/{uid}` ve gerekirse `public_profiles/{uid}`)
+  /// tam olarak yüklenmesini bekler; böylece web'de rolü zaten kayıtlı hesaplara tekrar sorulmaz.
+  Future<void> waitForInitialCloudSync({
+    Duration timeout = const Duration(seconds: 6),
+  }) async {
+    if (_cloudReady) return;
+    final completer = _initialSyncCompleter;
+    if (completer == null) return;
+    try {
+      await completer.future.timeout(timeout);
+    } catch (_) {}
+  }
+
+  /// Rol veya profil seçimi yapıldığında debounce beklemeden anında Firestore'a yazar.
+  Future<void> saveCloudStateNow() async {
+    final uid = _user?.uid;
+    if (!_firebaseAvailable || uid == null) return;
+    _debounceTimer?.cancel();
+    _cloudReady = true;
+    final payload = {
+      'likedTrackIds': _music.likedTrackIds,
+      'followedArtists': _music.followedArtists,
+      'recentlyPlayedIds': _music.recentlyPlayedIds,
+      'playlists': _music.playlists.map((p) => p.toJson()).toList(),
+      'artistProfiles': _music.artistProfiles,
+      'myProfile': _music.myProfile,
+    };
+    final serialized = jsonEncode(payload);
+    _status = CloudSyncStatus.syncing;
+    notifyListeners();
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(uid).set(
+        {
+          'ozsound': {
+            ...payload,
+            'updatedAt': DateTime.now().toIso8601String(),
+          },
+        },
+        SetOptions(merge: true),
+      );
+      _lastSyncedJson = serialized;
+      _status = CloudSyncStatus.synced;
+      await publishMyPublicProfile();
+    } catch (e) {
+      debugPrint('OzSound Firestore anlık kaydetme hatası: $e');
+      _status = CloudSyncStatus.error;
+    }
+    notifyListeners();
+  }
+
   void _subscribeUserDoc(String uid) {
     _docSub?.cancel();
     _readyTimer?.cancel();
     _cloudReady = false;
+    _initialSyncCompleter = Completer<void>();
 
     final ref = FirebaseFirestore.instance.collection('users').doc(uid);
     _docSub = ref.snapshots().listen(
-      (snap) {
+      (snap) async {
         if (!snap.exists) {
+          // Kullanıcının users/{uid} belgesi henüz yoksa public_profiles/{uid} kontrol et
+          try {
+            final pubSnap = await FirebaseFirestore.instance
+                .collection('public_profiles')
+                .doc(uid)
+                .get();
+            if (pubSnap.exists) {
+              final d = pubSnap.data() ?? const <String, dynamic>{};
+              final role = (d['accountRole'] ?? '').toString().trim();
+              final displayName = (d['displayName'] ?? '').toString().trim();
+              if (role.isNotEmpty || displayName.isNotEmpty) {
+                _music.updateMyProfile(
+                  displayName: displayName.isNotEmpty ? displayName : null,
+                  accountRole: role.isNotEmpty ? role : null,
+                  bio: (d['bio'] ?? '').toString().trim().isNotEmpty
+                      ? d['bio'].toString().trim()
+                      : null,
+                  avatarDataUrl: (d['avatarDataUrl'] ?? '').toString().trim().isNotEmpty
+                      ? d['avatarDataUrl'].toString().trim()
+                      : null,
+                  ownerUid: uid,
+                );
+              }
+            }
+          } catch (_) {}
           _cloudReady = true;
+          _completeInitialSync();
           return;
         }
         final raw = snap.data()?['ozsound'];
         if (raw is! Map) {
           _cloudReady = true;
+          _completeInitialSync();
           return;
         }
         final data = Map<String, dynamic>.from(raw);
@@ -274,6 +359,22 @@ class CloudSyncService extends ChangeNotifier {
           });
         }
 
+        // Web'de rol public_profiles'a yazılmış ama users/{uid} içinde eksikse tamamla
+        if ((myProfile['accountRole'] ?? '').trim().isEmpty) {
+          try {
+            final pubSnap = await FirebaseFirestore.instance
+                .collection('public_profiles')
+                .doc(uid)
+                .get();
+            if (pubSnap.exists) {
+              final pubRole = (pubSnap.data()?['accountRole'] ?? '').toString().trim();
+              if (pubRole.isNotEmpty) {
+                myProfile['accountRole'] = pubRole;
+              }
+            }
+          } catch (_) {}
+        }
+
         final payload = {
           'likedTrackIds': liked,
           'followedArtists': followed,
@@ -293,17 +394,20 @@ class CloudSyncService extends ChangeNotifier {
           myProfile: myProfile,
         );
         _status = CloudSyncStatus.synced;
+        _completeInitialSync();
         notifyListeners();
       },
       onError: (Object err) {
         debugPrint('OzSound Firestore dinleme hatası: $err');
         _status = CloudSyncStatus.error;
+        _completeInitialSync();
         notifyListeners();
       },
     );
 
-    _readyTimer = Timer(const Duration(milliseconds: 1200), () {
+    _readyTimer = Timer(const Duration(milliseconds: 3500), () {
       _cloudReady = true;
+      _completeInitialSync();
     });
   }
 
