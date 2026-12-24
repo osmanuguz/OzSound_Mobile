@@ -145,9 +145,12 @@ class CloudSyncService extends ChangeNotifier {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _publicProfilesSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _followsSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _directChatsSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _repostsSub;
   List<PublicAccountProfile> _publicProfiles = const [];
   List<CloudFollowEvent> _followEvents = const [];
   List<DirectChatThread> _directChats = const [];
+  List<Map<String, dynamic>> _communityReposts = const [];
+  List<Map<String, dynamic>> get communityReposts => _communityReposts;
   final Set<String> _cloudTrackIds = {};
   final Set<String> _backfilledTrackIds = {};
   final Set<String> _autoSyncedLyricIds = {};
@@ -649,6 +652,25 @@ class CloudSyncService extends ChangeNotifier {
         notifyListeners();
       },
       onError: (Object e) => debugPrint('Public profiles dinleme uyarısı: $e'),
+    );
+
+    _repostsSub = FirebaseFirestore.instance
+        .collection('community_reposts')
+        .orderBy('createdAtMs', descending: true)
+        .limit(60)
+        .snapshots()
+        .listen(
+      (snap) {
+        _communityReposts = snap.docs.map((doc) {
+          final d = doc.data();
+          return {
+            'id': doc.id,
+            ...d,
+          };
+        }).toList();
+        notifyListeners();
+      },
+      onError: (Object e) => debugPrint('Community reposts dinleme uyarısı: $e'),
     );
 
     _followsSub = FirebaseFirestore.instance
@@ -1438,6 +1460,43 @@ class CloudSyncService extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<String?> publishCommunityRepost({
+    required String trackId,
+    String note = '',
+  }) async {
+    final u = _user;
+    if (!_firebaseAvailable || u == null) {
+      return 'Tekrar paylaşmak için önce giriş yapın.';
+    }
+    final authorName = (_music.myProfile['displayName']?.trim().isNotEmpty == true)
+        ? _music.myProfile['displayName']!.trim()
+        : (u.displayName?.trim().isNotEmpty == true ? u.displayName!.trim() : 'Dinleyici');
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    try {
+      await FirebaseFirestore.instance.collection('community_reposts').add({
+        'trackId': trackId,
+        'uid': u.uid,
+        'authorName': authorName,
+        'note': note.trim(),
+        'createdAt': 'Az önce',
+        'createdAtMs': nowMs,
+      });
+      return null;
+    } catch (e) {
+      return 'Tekrar paylaşım kaydedilemedi: $e';
+    }
+  }
+
+  Future<void> deleteCommunityRepost(String repostId) async {
+    if (!_firebaseAvailable || _user == null) return;
+    try {
+      await FirebaseFirestore.instance
+          .collection('community_reposts')
+          .doc(repostId)
+          .delete();
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     _debounceTimer?.cancel();
@@ -1449,6 +1508,7 @@ class CloudSyncService extends ChangeNotifier {
     _publicProfilesSub?.cancel();
     _followsSub?.cancel();
     _directChatsSub?.cancel();
+    _repostsSub?.cancel();
     super.dispose();
   }
 }

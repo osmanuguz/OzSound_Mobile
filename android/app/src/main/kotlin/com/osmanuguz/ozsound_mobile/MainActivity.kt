@@ -1,6 +1,8 @@
 package com.osmanuguz.ozsound_mobile
 
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
 import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -9,6 +11,33 @@ import java.io.File
 
 class MainActivity : AudioServiceActivity() {
     private val channelName = "com.osmanuguz.ozsound/instagram"
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableHighRefreshRate()
+    }
+
+    /// 120Hz / en yüksek desteklenen ekran yenileme hızını etkinleştirir.
+    private fun enableHighRefreshRate() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    display
+                } else {
+                    @Suppress("DEPRECATION")
+                    windowManager.defaultDisplay
+                }
+                val bestMode = activeDisplay?.supportedModes?.maxByOrNull { it.refreshRate }
+                if (bestMode != null) {
+                    val params = window.attributes
+                    params.preferredDisplayModeId = bestMode.modeId
+                    window.attributes = params
+                }
+            }
+        } catch (_: Exception) {
+            // Desteklemeyen cihazlarda varsayılan yenileme hızı korunur
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
