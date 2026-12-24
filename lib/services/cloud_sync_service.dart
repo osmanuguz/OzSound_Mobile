@@ -347,9 +347,139 @@ class CloudSyncService extends ChangeNotifier {
     });
   }
 
-  Future<String?> signInWithGoogle() async {
+  String _mapAuthError(FirebaseAuthException e, {bool isEn = false}) {
+    switch (e.code) {
+      case 'invalid-email':
+        return isEn ? 'Invalid email address.' : 'Geçersiz e-posta adresi.';
+      case 'user-disabled':
+        return isEn ? 'This account has been disabled.' : 'Bu hesap devre dışı bırakılmış.';
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return isEn
+            ? 'Incorrect email or password.'
+            : 'E-posta veya şifre hatalı.';
+      case 'email-already-in-use':
+        return isEn
+            ? 'This email is already registered.'
+            : 'Bu e-posta adresi zaten kayıtlı.';
+      case 'weak-password':
+        return isEn
+            ? 'Password must be at least 6 characters.'
+            : 'Şifre en az 6 karakter olmalıdır.';
+      case 'too-many-requests':
+        return isEn
+            ? 'Too many attempts. Please try again later.'
+            : 'Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin.';
+      case 'network-request-failed':
+        return isEn
+            ? 'Network error. Please check your internet connection.'
+            : 'Bağlantı hatası. İnternet bağlantınızı kontrol edin.';
+      default:
+        return isEn
+            ? 'Sign-in failed (${e.code}). Please try again.'
+            : 'Giriş başarısız (${e.code}). Lütfen tekrar deneyin.';
+    }
+  }
+
+  Future<String?> signInWithEmail({
+    required String email,
+    required String password,
+    bool isEn = false,
+  }) async {
     if (!_firebaseAvailable) {
-      return 'Firebase henüz yapılandırılmadı.';
+      return isEn ? 'Firebase is not configured yet.' : 'Firebase henüz yapılandırılmadı.';
+    }
+    final cleanEmail = email.trim();
+    if (!cleanEmail.contains('@') || password.length < 6) {
+      return isEn
+          ? 'Enter a valid email and at least 6-character password.'
+          : 'Geçerli bir e-posta ve en az 6 karakter şifre girin.';
+    }
+    _busy = true;
+    notifyListeners();
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: cleanEmail,
+        password: password,
+      );
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _mapAuthError(e, isEn: isEn);
+    } catch (_) {
+      return isEn
+          ? 'Sign-in failed. Please try again.'
+          : 'Giriş yapılamadı. Lütfen tekrar deneyin.';
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> registerWithEmail({
+    required String email,
+    required String password,
+    String? displayName,
+    bool isEn = false,
+  }) async {
+    if (!_firebaseAvailable) {
+      return isEn ? 'Firebase is not configured yet.' : 'Firebase henüz yapılandırılmadı.';
+    }
+    final cleanEmail = email.trim();
+    final cleanName = (displayName ?? '').trim();
+    if (!cleanEmail.contains('@') || password.length < 6) {
+      return isEn
+          ? 'Enter a valid email and at least 6-character password.'
+          : 'Geçerli bir e-posta ve en az 6 karakter şifre girin.';
+    }
+    _busy = true;
+    notifyListeners();
+    try {
+      final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: cleanEmail,
+        password: password,
+      );
+      if (cleanName.isNotEmpty && cred.user != null) {
+        await cred.user!.updateDisplayName(cleanName);
+        await cred.user!.reload();
+        _user = FirebaseAuth.instance.currentUser;
+      }
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _mapAuthError(e, isEn: isEn);
+    } catch (_) {
+      return isEn
+          ? 'Registration failed. Please try again.'
+          : 'Kayıt oluşturulamadı. Lütfen tekrar deneyin.';
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> sendPasswordReset(String email, {bool isEn = false}) async {
+    if (!_firebaseAvailable) {
+      return isEn ? 'Firebase is not configured yet.' : 'Firebase henüz yapılandırılmadı.';
+    }
+    final cleanEmail = email.trim();
+    if (!cleanEmail.contains('@')) {
+      return isEn ? 'Please enter your email address.' : 'Lütfen e-posta adresinizi girin.';
+    }
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: cleanEmail);
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return _mapAuthError(e, isEn: isEn);
+    } catch (_) {
+      return isEn
+          ? 'Could not send reset email.'
+          : 'Şifre sıfırlama e-postası gönderilemedi.';
+    }
+  }
+
+  Future<String?> signInWithGoogle({bool isEn = false}) async {
+    if (!_firebaseAvailable) {
+      return isEn ? 'Firebase is not configured yet.' : 'Firebase henüz yapılandırılmadı.';
     }
     _busy = true;
     notifyListeners();
@@ -364,7 +494,10 @@ class CloudSyncService extends ChangeNotifier {
       await FirebaseAuth.instance.signInWithCredential(cred);
       return null;
     } catch (e) {
-      return 'Google giriş hatası: $e';
+      debugPrint('OzSound Google giriş hatası: $e');
+      return isEn
+          ? 'Google Sign-In is unavailable on this device. Please sign in with Email & Password.'
+          : 'Google ile giriş bu cihazda kullanılamıyor. Lütfen E-posta ve Şifre ile giriş yapın.';
     } finally {
       _busy = false;
       notifyListeners();

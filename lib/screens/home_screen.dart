@@ -7,6 +7,7 @@ import '../l10n/app_strings.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
+import '../widgets/auth_sheet.dart';
 import '../widgets/qr_share_sheet.dart';
 import '../widgets/studio_tools_card.dart';
 import '../widgets/waveform_bars.dart';
@@ -95,14 +96,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final music = context.read<MusicProvider>();
 
     if (cloud.user == null) {
-      final err = await cloud.signInWithGoogle();
+      final signedIn = await showAuthSheet(context);
       if (!mounted) return;
-      if (err != null || cloud.user == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(err ?? 'Şarkı yüklemek için önce Google ile giriş yapın.'),
-          ),
-        );
+      if (!signedIn || cloud.user == null) {
         return;
       }
     }
@@ -943,14 +939,8 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: cloud.busy
                   ? null
                   : () async {
-                      final err = await cloud.signInWithGoogle();
-                      if (!context.mounted) return;
-                      if (err != null) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(err)),
-                        );
-                        return;
-                      }
+                      final signedIn = await showAuthSheet(context);
+                      if (!mounted || !signedIn) return;
                       if (cloud.user != null &&
                           !cloud.isAdmin &&
                           (music.myProfile['accountRole'] ?? '').trim().isEmpty) {
@@ -964,7 +954,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       }
                     },
               icon: Icon(Icons.login_rounded, size: 16, color: muted),
-              label: Text('Giriş', style: TextStyle(fontSize: 12, color: fg)),
+              label: Text(
+                music.lang == 'en' ? 'Sign In' : 'Giriş',
+                style: TextStyle(fontSize: 12, color: fg),
+              ),
             ),
           IconButton(
             tooltip: 'OzSound Tanıtım',
