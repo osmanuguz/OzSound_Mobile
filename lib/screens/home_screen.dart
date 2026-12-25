@@ -1270,9 +1270,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (cloud.user != null)
                         InkWell(
                           onTap: () {
+                            final myName = (music.myProfile['displayName']?.trim().isNotEmpty == true)
+                                ? music.myProfile['displayName']!.trim()
+                                : (cloud.user?.displayName ?? '').trim();
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => const UserProfileScreen(),
+                                builder: (_) => myName.isNotEmpty
+                                    ? ArtistProfileScreen(artist: myName)
+                                    : const UserProfileScreen(),
                               ),
                             );
                           },

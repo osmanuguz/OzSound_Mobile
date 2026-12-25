@@ -1,7 +1,7 @@
 name: ozsound_mobile
 description: "OzSound — Yeni Başlayan ve Bağımsız Sanatçılar İçin Açık Müzik Sahnesi (Flutter)"
 publish_to: 'none'
-version: 1.6.0+15
+version: 1.7.0+2015
 
 environment:
   sdk: ^3.5.0

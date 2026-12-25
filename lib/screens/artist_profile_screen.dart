@@ -47,7 +47,7 @@ class ArtistProfileScreen extends StatefulWidget {
 }
 
 class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
-  int _activeTab = 0; // 0: Popüler, 1: Tekrar Paylaşım, 2: Hakkında
+  String _activeTab = ''; // 'tracks' | 'playlists' | 'reposts' | 'about'
 
   void _openEditSheet(
     BuildContext context,
@@ -403,7 +403,20 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
     final matchedPublic = cloud.publicProfiles
         .where((p) => p.displayName.trim().toLowerCase() == artistLower)
         .firstOrNull;
+    final myDisplayName = (music.myProfile['displayName'] ?? '').trim().toLowerCase();
+    final isMyProfile = myDisplayName.isNotEmpty && myDisplayName == artistLower;
     final isVerified = (matchedPublic?.isVerifiedAdmin ?? false) || artistTracks.length >= 10;
+    final isListenerProfile =
+        ((matchedPublic?.accountRole == 'listener') ||
+            (isMyProfile && music.isListenerAccount)) &&
+        artistTracks.isEmpty &&
+        !(matchedPublic?.isVerifiedAdmin ?? false);
+    final profilePlaylists = isMyProfile
+        ? music.playlists
+        : (matchedPublic?.playlists ?? const <Playlist>[]);
+    final effectiveTab = _activeTab.isNotEmpty
+        ? _activeTab
+        : (isListenerProfile ? 'playlists' : 'tracks');
 
     final badges = <String>[
       if (artistTracks.isNotEmpty) 'İlk Yayın',
@@ -426,8 +439,6 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
           baseFollowers: 0,
         );
     final custom = music.artistProfiles[artist];
-    final myDisplayName = (music.myProfile['displayName'] ?? '').trim().toLowerCase();
-    final isMyProfile = myDisplayName.isNotEmpty && myDisplayName == artistLower;
 
     final activeBio = (custom?['bio']?.trim().isNotEmpty == true)
         ? custom!['bio']!
@@ -571,19 +582,35 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
             padding: const EdgeInsets.all(4),
             child: Row(
               children: [
-                _tabButton(0, '${isEn ? 'Popular' : 'Popüler'} (${artistTracks.length})', fg, muted),
+                if (!isListenerProfile)
+                  _tabButton(
+                    'tracks',
+                    effectiveTab,
+                    '${isEn ? 'Popular' : 'Popüler'} (${artistTracks.length})',
+                    fg,
+                    muted,
+                  ),
+                if (isListenerProfile || profilePlaylists.isNotEmpty)
+                  _tabButton(
+                    'playlists',
+                    effectiveTab,
+                    '${isEn ? 'Playlists' : 'Listeler'} (${profilePlaylists.length})',
+                    fg,
+                    muted,
+                  ),
                 _tabButton(
-                  1,
-                  '${isEn ? 'Reposts' : 'Tekrar Paylaşım'} (${artistReposts.length})',
+                  'reposts',
+                  effectiveTab,
+                  '${isEn ? 'Reposts' : 'Paylaşım'} (${artistReposts.length})',
                   fg,
                   muted,
                 ),
-                _tabButton(2, isEn ? 'About' : 'Hakkında', fg, muted),
+                _tabButton('about', effectiveTab, isEn ? 'About' : 'Hakkında', fg, muted),
               ],
             ),
           ),
           const SizedBox(height: 12),
-          if (_activeTab == 0) ...[
+          if (effectiveTab == 'tracks') ...[
             if (artistTracks.isEmpty)
               OzGlassCard(
                 darkMode: dark,
@@ -700,7 +727,156 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
                   ),
                 );
               }),
-          ] else if (_activeTab == 1) ...[
+          ] else if (effectiveTab == 'playlists') ...[
+            if (profilePlaylists.isEmpty)
+              OzGlassCard(
+                darkMode: dark,
+                borderRadius: 18,
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  isEn
+                      ? 'No playlists created yet.'
+                      : 'Henüz oluşturulmuş bir çalma listesi yok.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: muted),
+                ),
+              )
+            else
+              ...profilePlaylists.map((pl) {
+                final plTracks = pl.trackIds
+                    .map((id) => music.tracks.where((tr) => tr.id == id).firstOrNull)
+                    .whereType<Track>()
+                    .toList();
+                final firstCoverUrl = plTracks
+                    .map((tr) => tr.coverImageUrl)
+                    .where((u) => u != null && u.isNotEmpty)
+                    .firstOrNull;
+                final plCover = decodeDataUrlImage(firstCoverUrl);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: OzGlassCard(
+                    darkMode: dark,
+                    borderRadius: 18,
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                gradient: plCover == null
+                                    ? const LinearGradient(colors: [accent, Color(0xFF2B1206)])
+                                    : null,
+                                image: plCover != null
+                                    ? DecorationImage(image: plCover, fit: BoxFit.cover)
+                                    : null,
+                              ),
+                              alignment: Alignment.center,
+                              child: plCover == null
+                                  ? Text(
+                                      pl.name.length >= 2
+                                          ? pl.name.substring(0, 2).toUpperCase()
+                                          : pl.name.toUpperCase(),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    pl.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: fg,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${plTracks.length} ${isEn ? 'tracks' : 'parça'}',
+                                    style: TextStyle(fontSize: 11.5, color: muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (plTracks.isNotEmpty)
+                              InkWell(
+                                onTap: () {
+                                  for (final t in plTracks.skip(1).toList().reversed) {
+                                    music.addToUpNext(t.id);
+                                  }
+                                  music.playTrack(plTracks.first.id);
+                                },
+                                borderRadius: BorderRadius.circular(99),
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: const BoxDecoration(
+                                    color: accent,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.play_arrow_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (plTracks.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Divider(color: border, height: 1),
+                          const SizedBox(height: 6),
+                          ...plTracks.take(4).toList().asMap().entries.map((entry) {
+                            final t = entry.value;
+                            return InkWell(
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => TrackDetailScreen(track: t),
+                                ),
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${entry.key + 1}. ${t.title} — ${t.artist}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 12, color: fg),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      formatTime(t.durationSec),
+                                      style: TextStyle(fontSize: 11, color: muted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              }),
+          ] else if (effectiveTab == 'reposts') ...[
             if (artistReposts.isEmpty)
               OzGlassCard(
                 darkMode: dark,
@@ -983,7 +1159,8 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          // KONSER & SAHNE TAKVİMİ CAM KARTI (Seçenek 3 Sağ Alt Kart)
+          // KONSER & SAHNE TAKVİMİ CAM KARTI (Yalnızca sanatçı hesaplarında)
+          if (!isListenerProfile)
           OzGlassCard(
             darkMode: dark,
             borderRadius: 20,
@@ -1231,7 +1408,9 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              '$followers ${isEn ? 'followers' : 'takipçi'} · $totalPlays ${isEn ? 'plays' : 'dinlenme'} · ${artistTracks.length} ${isEn ? 'tracks' : 'parça'}',
+                              isListenerProfile
+                                  ? '${isEn ? 'Listener' : 'Dinleyici'} · $followers ${isEn ? 'followers' : 'takipçi'} · ${profilePlaylists.length} ${isEn ? 'playlists' : 'çalma listesi'}'
+                                  : '$followers ${isEn ? 'followers' : 'takipçi'} · $totalPlays ${isEn ? 'plays' : 'dinlenme'} · ${artistTracks.length} ${isEn ? 'tracks' : 'parça'}',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
@@ -1392,12 +1571,12 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
     );
   }
 
-  Widget _tabButton(int index, String label, Color fg, Color muted) {
-    final active = _activeTab == index;
+  Widget _tabButton(String key, String activeKey, String label, Color fg, Color muted) {
+    final active = activeKey == key;
     const accent = Color(0xFFFF5500);
     return Expanded(
       child: InkWell(
-        onTap: () => setState(() => _activeTab = index),
+        onTap: () => setState(() => _activeTab = key),
         borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 9),

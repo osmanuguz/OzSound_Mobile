@@ -27,6 +27,7 @@ class PublicAccountProfile {
     this.youtube,
     this.website,
     this.events = const [],
+    this.playlists = const [],
     this.isVerifiedAdmin = false,
   });
 
@@ -40,6 +41,7 @@ class PublicAccountProfile {
   final String? youtube;
   final String? website;
   final List<Map<String, String>> events;
+  final List<Playlist> playlists;
   final bool isVerifiedAdmin;
 }
 
@@ -711,6 +713,17 @@ class CloudSyncService extends ChangeNotifier {
           final d = doc.data();
           final name = (d['displayName'] ?? '').toString().trim();
           if (name.isEmpty) continue;
+          final rawPlaylists = d['playlists'];
+          final pls = <Playlist>[];
+          if (rawPlaylists is List) {
+            for (final item in rawPlaylists) {
+              if (item is Map) {
+                try {
+                  pls.add(Playlist.fromJson(Map<String, dynamic>.from(item)));
+                } catch (_) {}
+              }
+            }
+          }
           list.add(
             PublicAccountProfile(
               uid: (d['uid'] ?? doc.id).toString(),
@@ -723,6 +736,7 @@ class CloudSyncService extends ChangeNotifier {
               youtube: d['youtube']?.toString(),
               website: d['website']?.toString(),
               events: _parseEventsList(d['events']),
+              playlists: pls,
               isVerifiedAdmin: d['isVerifiedAdmin'] == true,
             ),
           );
@@ -1391,6 +1405,7 @@ class CloudSyncService extends ChangeNotifier {
           'youtube': youtube.length > 200 ? youtube.substring(0, 200) : youtube,
           'website': website.length > 200 ? website.substring(0, 200) : website,
           'events': events,
+          'playlists': _music.playlists.take(40).map((p) => p.toJson()).toList(),
           'isVerifiedAdmin': isAdmin,
           'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
         },
