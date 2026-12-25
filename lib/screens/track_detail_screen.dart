@@ -11,6 +11,7 @@ import '../widgets/auth_sheet.dart';
 import '../widgets/oz_glass.dart';
 import '../widgets/qr_share_sheet.dart';
 import 'artist_profile_screen.dart';
+import 'now_playing_sheet.dart';
 import 'story_share_sheet.dart';
 
 /// Konsept C — Sinematik Parça / Albüm Detayı Ekranı
@@ -542,12 +543,30 @@ class _TrackDetailScreenState extends State<TrackDetailScreen> {
                     ),
                     child: SafeArea(
                       bottom: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 8, 14, 18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Yüzen üst cam geri + paylaş butonları
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onVerticalDragEnd: (details) {
+                          if ((details.primaryVelocity ?? 0) > 220) {
+                            Navigator.of(context).pop();
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 6, 14, 18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Center(
+                                child: Container(
+                                  width: 40,
+                                  height: 4,
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.35),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                ),
+                              ),
+                              // Yüzen üst cam geri + paylaş butonları
                             Row(
                               children: [
                                 _circleGlassBtn(
@@ -838,10 +857,71 @@ class _TrackDetailScreenState extends State<TrackDetailScreen> {
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 12),
+                            // Canlı oynatma & sarma çubuğu
+                            Builder(
+                              builder: (_) {
+                                final totalSec = isCurrent && music.duration.inSeconds > 0
+                                    ? music.duration.inSeconds
+                                    : track.durationSec;
+                                final posSec = isCurrent
+                                    ? music.position.inSeconds.clamp(0, totalSec > 0 ? totalSec : 1)
+                                    : 0;
+                                return Row(
+                                  children: [
+                                    Text(
+                                      formatTime(posSec),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontFeatures: const [FontFeature.tabularFigures()],
+                                        color: muted,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: SliderTheme(
+                                        data: SliderTheme.of(context).copyWith(
+                                          trackHeight: 3.5,
+                                          thumbShape: const RoundSliderThumbShape(
+                                            enabledThumbRadius: 6,
+                                          ),
+                                          overlayShape: const RoundSliderOverlayShape(
+                                            overlayRadius: 12,
+                                          ),
+                                        ),
+                                        child: Slider(
+                                          value: posSec.toDouble(),
+                                          min: 0,
+                                          max: (totalSec > 0 ? totalSec : 1).toDouble(),
+                                          activeColor: accent,
+                                          inactiveColor: dark
+                                              ? Colors.white.withValues(alpha: 0.16)
+                                              : const Color(0xFFE5E5E5),
+                                          onChanged: (v) async {
+                                            if (!isCurrent) {
+                                              await music.playTrack(track.id);
+                                            }
+                                            await music.seek(Duration(seconds: v.round()));
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      formatTime(totalSec),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontFeatures: const [FontFeature.tabularFigures()],
+                                        color: muted,
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
                           ],
                         ),
                       ),
                     ),
+                  ),
                   ),
                 ],
               ),
@@ -871,6 +951,152 @@ class _TrackDetailScreenState extends State<TrackDetailScreen> {
             ),
           ],
         ),
+        bottomNavigationBar: music.activeTrack == null
+            ? null
+            : SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                  child: Builder(
+                    builder: (_) {
+                      final active = music.activeTrack!;
+                      final totalSec = music.duration.inSeconds > 0
+                          ? music.duration.inSeconds
+                          : active.durationSec;
+                      final progress = totalSec > 0
+                          ? (music.position.inSeconds / totalSec).clamp(0.0, 1.0)
+                          : 0.0;
+                      final activeCover = decodeDataUrlImage(active.coverImageUrl);
+                      return InkWell(
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              fullscreenDialog: true,
+                              builder: (_) => const NowPlayingSheet(),
+                            ),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(20),
+                        child: OzGlassBar(
+                          darkMode: dark,
+                          borderRadius: 20,
+                          padding: EdgeInsets.zero,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(10, 8, 6, 6),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 38,
+                                      height: 38,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(10),
+                                        gradient: activeCover == null
+                                            ? const LinearGradient(
+                                                colors: [accent, Color(0xFF3A1608)],
+                                              )
+                                            : null,
+                                        image: activeCover != null
+                                            ? DecorationImage(
+                                                image: activeCover,
+                                                fit: BoxFit.cover,
+                                              )
+                                            : null,
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: activeCover == null
+                                          ? Text(
+                                              active.title.isNotEmpty
+                                                  ? active.title[0].toUpperCase()
+                                                  : 'O',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 14,
+                                              ),
+                                            )
+                                          : null,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            active.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                              color: fg,
+                                            ),
+                                          ),
+                                          Text(
+                                            '${active.artist} · ${formatTime(music.position.inSeconds.clamp(0, totalSec))} / ${formatTime(totalSec)}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontFeatures: const [FontFeature.tabularFigures()],
+                                              color: muted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      constraints:
+                                          const BoxConstraints(minWidth: 32, minHeight: 32),
+                                      onPressed: music.playPrev,
+                                      icon: Icon(Icons.skip_previous_rounded, size: 22, color: fg),
+                                    ),
+                                    InkWell(
+                                      onTap: music.togglePlayPause,
+                                      borderRadius: BorderRadius.circular(99),
+                                      child: Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: const BoxDecoration(
+                                          color: accent,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          music.isPlaying
+                                              ? Icons.pause_rounded
+                                              : Icons.play_arrow_rounded,
+                                          size: 21,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      constraints:
+                                          const BoxConstraints(minWidth: 32, minHeight: 32),
+                                      onPressed: music.playNext,
+                                      icon: Icon(Icons.skip_next_rounded, size: 22, color: fg),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              LinearProgressIndicator(
+                                value: progress,
+                                minHeight: 2.5,
+                                backgroundColor: border,
+                                valueColor: const AlwaysStoppedAnimation<Color>(accent),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
       ),
     );
   }
