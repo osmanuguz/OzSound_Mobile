@@ -89,6 +89,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           ownerUid: user?.uid,
           removeAvatar: _removeAvatar,
         );
+    context.read<CloudSyncService>().saveCloudStateNow();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Profilin kaydedildi ve bulutla senkronize edildi'),

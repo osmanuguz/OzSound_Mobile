@@ -2314,7 +2314,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                   width: double.infinity,
                                   height: 28,
                                   child: OutlinedButton(
-                                    onPressed: () => music.toggleFollowArtist(a.name),
+                                    onPressed: () {
+                                      final willFollow = !isFollowing;
+                                      music.toggleFollowArtist(a.name);
+                                      cloud.toggleCloudArtistFollow(a.name, willFollow);
+                                    },
                                     style: OutlinedButton.styleFrom(
                                       padding: EdgeInsets.zero,
                                       backgroundColor: isFollowing
@@ -2518,7 +2522,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 OutlinedButton(
-                  onPressed: () => music.toggleFollowArtist(music.selectedArtist!),
+                  onPressed: () {
+                    final target = music.selectedArtist!;
+                    final willFollow = !music.followedArtists.contains(target);
+                    music.toggleFollowArtist(target);
+                    context.read<CloudSyncService>().toggleCloudArtistFollow(target, willFollow);
+                  },
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(
                       color: music.followedArtists.contains(music.selectedArtist)

@@ -350,6 +350,7 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
                                   removeBanner: removeBanner,
                                 );
                               }
+                              context.read<CloudSyncService>().saveCloudStateNow();
                               Navigator.of(context).pop();
                             },
                             style: FilledButton.styleFrom(
@@ -1094,6 +1095,7 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
                               onPressed: () {
                                 final next = events.where((e) => e['id'] != ev['id']).toList();
                                 music.updateArtistProfile(artist, eventsJson: jsonEncode(next));
+                                cloud.saveCloudStateNow();
                               },
                             ),
                         ],
@@ -1496,6 +1498,7 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
                 },
               ];
               music.updateArtistProfile(widget.artist, eventsJson: jsonEncode(next));
+              context.read<CloudSyncService>().saveCloudStateNow();
               Navigator.of(ctx).pop();
             },
             child: const Text('Ekle', style: TextStyle(color: Colors.white)),
