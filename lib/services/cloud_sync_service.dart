@@ -22,6 +22,11 @@ class PublicAccountProfile {
     this.bio,
     this.accountRole = 'artist',
     this.avatarDataUrl,
+    this.bannerDataUrl,
+    this.instagram,
+    this.youtube,
+    this.website,
+    this.events = const [],
     this.isVerifiedAdmin = false,
   });
 
@@ -30,7 +35,65 @@ class PublicAccountProfile {
   final String? bio;
   final String accountRole;
   final String? avatarDataUrl;
+  final String? bannerDataUrl;
+  final String? instagram;
+  final String? youtube;
+  final String? website;
+  final List<Map<String, String>> events;
   final bool isVerifiedAdmin;
+}
+
+String normalizeRoomCode(String raw) {
+  final cleaned = raw.trim().toUpperCase().replaceAll(RegExp(r'\s+'), '');
+  if (cleaned.isEmpty) return '';
+  if (RegExp(r'^\d{4,6}$').hasMatch(cleaned)) return 'OZ-$cleaned';
+  return cleaned;
+}
+
+List<Map<String, String>> _parseEventsList(dynamic raw) {
+  List<dynamic> list = const [];
+  if (raw is List) {
+    list = raw;
+  } else if (raw is String && raw.trim().startsWith('[')) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) list = decoded;
+    } catch (_) {}
+  }
+  final out = <Map<String, String>>[];
+  for (var i = 0; i < list.length && out.length < 40; i++) {
+    final item = list[i];
+    if (item is Map) {
+      final ev = {
+        'id': (item['id'] ?? 'ev-$i').toString(),
+        'date': (item['date'] ?? '').toString(),
+        'city': (item['city'] ?? '').toString(),
+        'venue': (item['venue'] ?? '').toString(),
+      };
+      if (ev['date']!.isNotEmpty || ev['city']!.isNotEmpty || ev['venue']!.isNotEmpty) {
+        out.add(ev);
+      }
+    }
+  }
+  return out;
+}
+
+Map<String, Map<String, dynamic>> _serializeArtistProfilesForCloud(
+  Map<String, Map<String, String>> local,
+) {
+  final out = <String, Map<String, dynamic>>{};
+  local.forEach((artist, data) {
+    final copy = <String, dynamic>{};
+    data.forEach((k, v) {
+      if (k == 'events') {
+        copy['events'] = _parseEventsList(v);
+      } else {
+        copy[k] = v;
+      }
+    });
+    out[artist] = copy;
+  });
+  return out;
 }
 
 class CloudFollowEvent {
@@ -261,7 +324,7 @@ class CloudSyncService extends ChangeNotifier {
       'followedArtists': _music.followedArtists,
       'recentlyPlayedIds': _music.recentlyPlayedIds,
       'playlists': _music.playlists.map((p) => p.toJson()).toList(),
-      'artistProfiles': _music.artistProfiles,
+      'artistProfiles': _serializeArtistProfilesForCloud(_music.artistProfiles),
       'myProfile': _music.myProfile,
     };
     final serialized = jsonEncode(payload);
@@ -348,8 +411,19 @@ class CloudSyncService extends ChangeNotifier {
         if (rawProfiles is Map) {
           rawProfiles.forEach((k, v) {
             if (v is Map) {
-              artistProfiles[k.toString()] =
-                  v.map((ik, iv) => MapEntry(ik.toString(), iv.toString()));
+              final map = <String, String>{};
+              v.forEach((ik, iv) {
+                if (iv == null) return;
+                final key = ik.toString();
+                if (key == 'events') {
+                  map['events'] = jsonEncode(_parseEventsList(iv));
+                } else if (iv is List || iv is Map) {
+                  map[key] = jsonEncode(iv);
+                } else {
+                  map[key] = iv.toString();
+                }
+              });
+              artistProfiles[k.toString()] = map;
             }
           });
         }
@@ -421,7 +495,7 @@ class CloudSyncService extends ChangeNotifier {
       'followedArtists': _music.followedArtists,
       'recentlyPlayedIds': _music.recentlyPlayedIds,
       'playlists': _music.playlists.map((p) => p.toJson()).toList(),
-      'artistProfiles': _music.artistProfiles,
+      'artistProfiles': _serializeArtistProfilesForCloud(_music.artistProfiles),
       'myProfile': _music.myProfile,
     };
     final serialized = jsonEncode(payload);
@@ -644,6 +718,11 @@ class CloudSyncService extends ChangeNotifier {
               bio: d['bio']?.toString(),
               accountRole: d['accountRole'] == 'listener' ? 'listener' : 'artist',
               avatarDataUrl: d['avatarDataUrl']?.toString(),
+              bannerDataUrl: d['bannerDataUrl']?.toString(),
+              instagram: d['instagram']?.toString(),
+              youtube: d['youtube']?.toString(),
+              website: d['website']?.toString(),
+              events: _parseEventsList(d['events']),
               isVerifiedAdmin: d['isVerifiedAdmin'] == true,
             ),
           );
@@ -1168,9 +1247,11 @@ class CloudSyncService extends ChangeNotifier {
     required int positionSec,
   }) async {
     if (!_firebaseAvailable || _user == null) return;
-    await FirebaseFirestore.instance.collection('listening_rooms').doc(code).set(
+    final normCode = normalizeRoomCode(code);
+    if (normCode.isEmpty) return;
+    await FirebaseFirestore.instance.collection('listening_rooms').doc(normCode).set(
       {
-        'code': code,
+        'code': normCode,
         'hostUid': _user!.uid,
         'hostName': hostName,
         'trackId': trackId,
@@ -1186,9 +1267,11 @@ class CloudSyncService extends ChangeNotifier {
 
   Stream<Map<String, dynamic>?> streamListeningRoom(String code) {
     if (!_firebaseAvailable) return const Stream.empty();
+    final normCode = normalizeRoomCode(code);
+    if (normCode.isEmpty) return const Stream.empty();
     return FirebaseFirestore.instance
         .collection('listening_rooms')
-        .doc(code)
+        .doc(normCode)
         .snapshots()
         .map((snap) => snap.exists ? snap.data() : null);
   }
@@ -1199,7 +1282,9 @@ class CloudSyncService extends ChangeNotifier {
     required String text,
   }) async {
     if (!_firebaseAvailable || _user == null) return;
-    final ref = FirebaseFirestore.instance.collection('listening_rooms').doc(code);
+    final normCode = normalizeRoomCode(code);
+    if (normCode.isEmpty) return;
+    final ref = FirebaseFirestore.instance.collection('listening_rooms').doc(normCode);
     final snap = await ref.get();
     if (!snap.exists) return;
     final existing = (snap.data()?['messages'] as List<dynamic>?) ?? <dynamic>[];
@@ -1286,6 +1371,12 @@ class CloudSyncService extends ChangeNotifier {
     final bio = (_music.myProfile['bio'] ?? '').trim();
     final avatar = (_music.myProfile['avatarDataUrl'] ?? u.photoURL ?? '').trim();
     final role = _music.isListenerAccount ? 'listener' : 'artist';
+    final artistCustom = _music.artistProfiles[name];
+    final banner = (artistCustom?['bannerDataUrl'] ?? _music.myProfile['bannerDataUrl'] ?? '').trim();
+    final instagram = (artistCustom?['instagram'] ?? _music.myProfile['instagram'] ?? '').trim();
+    final youtube = (artistCustom?['youtube'] ?? _music.myProfile['youtube'] ?? '').trim();
+    final website = (artistCustom?['website'] ?? _music.myProfile['website'] ?? '').trim();
+    final events = _parseEventsList(artistCustom?['events']);
     try {
       await FirebaseFirestore.instance.collection('public_profiles').doc(u.uid).set(
         {
@@ -1295,6 +1386,11 @@ class CloudSyncService extends ChangeNotifier {
           'bio': bio.length > 240 ? bio.substring(0, 240) : bio,
           'accountRole': role,
           'avatarDataUrl': avatar,
+          if (banner.isNotEmpty) 'bannerDataUrl': banner,
+          'instagram': instagram.length > 200 ? instagram.substring(0, 200) : instagram,
+          'youtube': youtube.length > 200 ? youtube.substring(0, 200) : youtube,
+          'website': website.length > 200 ? website.substring(0, 200) : website,
+          'events': events,
           'isVerifiedAdmin': isAdmin,
           'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
         },

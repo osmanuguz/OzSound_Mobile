@@ -440,6 +440,7 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
         matchedPublic?.avatarDataUrl ??
         (isMyProfile ? music.myProfile['avatarDataUrl'] : null);
     final bannerDataUrl = custom?['bannerDataUrl'] ??
+        matchedPublic?.bannerDataUrl ??
         (isMyProfile ? music.myProfile['bannerDataUrl'] : null);
     final bannerImg = decodeDataUrlImage(bannerDataUrl) ??
         decodeDataUrlImage(featuredTrack?.coverImageUrl) ??
@@ -447,13 +448,19 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
 
     final instagram = (custom?['instagram']?.trim().isNotEmpty == true)
         ? custom!['instagram']!
-        : (isMyProfile ? (music.myProfile['instagram'] ?? '').trim() : '');
+        : ((matchedPublic?.instagram?.trim().isNotEmpty == true)
+            ? matchedPublic!.instagram!
+            : (isMyProfile ? (music.myProfile['instagram'] ?? '').trim() : ''));
     final youtube = (custom?['youtube']?.trim().isNotEmpty == true)
         ? custom!['youtube']!
-        : (isMyProfile ? (music.myProfile['youtube'] ?? '').trim() : '');
+        : ((matchedPublic?.youtube?.trim().isNotEmpty == true)
+            ? matchedPublic!.youtube!
+            : (isMyProfile ? (music.myProfile['youtube'] ?? '').trim() : ''));
     final website = (custom?['website']?.trim().isNotEmpty == true)
         ? custom!['website']!
-        : (isMyProfile ? (music.myProfile['website'] ?? '').trim() : '');
+        : ((matchedPublic?.website?.trim().isNotEmpty == true)
+            ? matchedPublic!.website!
+            : (isMyProfile ? (music.myProfile['website'] ?? '').trim() : ''));
 
     final events = <Map<String, String>>[];
     if (custom?['events'] != null && custom!['events']!.isNotEmpty) {
@@ -470,6 +477,9 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
           }
         }
       } catch (_) {}
+    }
+    if (events.isEmpty && matchedPublic != null && matchedPublic.events.isNotEmpty) {
+      events.addAll(matchedPublic.events);
     }
 
     final followers = defaultProfile.baseFollowers + (isFollowed ? 1 : 0);

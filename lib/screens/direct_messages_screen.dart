@@ -370,6 +370,13 @@ class _DirectChatRoomScreenState extends State<DirectChatRoomScreen> {
         type: 'text',
         text: text,
       );
+    } catch (e) {
+      if (mounted) {
+        _msgCtrl.text = text;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Mesaj gönderilemedi: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }

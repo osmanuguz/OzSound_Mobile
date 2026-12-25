@@ -27,11 +27,15 @@ class _ListeningRoomScreenState extends State<ListeningRoomScreen> {
   String? _error;
   bool _busy = false;
   String? _lastSyncedTrackId;
+  String? _hostLastSentKey;
+  MusicProvider? _attachedMusic;
 
   @override
   void initState() {
     super.initState();
-    final initial = widget.initialRoomCode?.trim().toUpperCase();
+    final initial = widget.initialRoomCode != null
+        ? normalizeRoomCode(widget.initialRoomCode!)
+        : null;
     if (initial != null && initial.isNotEmpty) {
       _roomCode = initial;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -40,8 +44,24 @@ class _ListeningRoomScreenState extends State<ListeningRoomScreen> {
     }
   }
 
+  void _onHostMusicChanged() {
+    final code = _roomCode;
+    final data = _roomData;
+    if (!mounted || code == null || data == null) return;
+    final cloud = context.read<CloudSyncService>();
+    final music = context.read<MusicProvider>();
+    if (cloud.user == null || data['hostUid'] != cloud.user!.uid) return;
+    final track = music.activeTrack;
+    if (track == null) return;
+    final key = '${track.id}|${music.isPlaying}';
+    if (key == _hostLastSentKey) return;
+    _hostLastSentKey = key;
+    unawaited(_syncNow());
+  }
+
   @override
   void dispose() {
+    _attachedMusic?.removeListener(_onHostMusicChanged);
     _roomSub?.cancel();
     _codeCtrl.dispose();
     _chatCtrl.dispose();
@@ -49,11 +69,18 @@ class _ListeningRoomScreenState extends State<ListeningRoomScreen> {
   }
 
   void _subscribeRoom(String code) {
+    final norm = normalizeRoomCode(code);
+    if (norm.isEmpty) return;
     _roomSub?.cancel();
     final cloud = context.read<CloudSyncService>();
     final music = context.read<MusicProvider>();
+    if (_attachedMusic != music) {
+      _attachedMusic?.removeListener(_onHostMusicChanged);
+      _attachedMusic = music;
+      music.addListener(_onHostMusicChanged);
+    }
 
-    _roomSub = cloud.streamListeningRoom(code).listen((data) {
+    _roomSub = cloud.streamListeningRoom(norm).listen((data) {
       if (!mounted) return;
       if (data == null) {
         setState(() {
@@ -131,7 +158,7 @@ class _ListeningRoomScreenState extends State<ListeningRoomScreen> {
   }
 
   Future<void> _joinRoom() async {
-    final code = _codeCtrl.text.trim().toUpperCase();
+    final code = normalizeRoomCode(_codeCtrl.text);
     if (code.isEmpty) return;
     setState(() {
       _roomCode = code;
