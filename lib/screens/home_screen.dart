@@ -840,6 +840,45 @@ class _HomeScreenState extends State<HomeScreen> {
                           }),
                         ),
                       ),
+                      Builder(
+                        builder: (innerCtx) {
+                          final cloud = innerCtx.watch<CloudSyncService>();
+                          if (cloud.user == null) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 16),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  Navigator.of(context).pop();
+                                  await cloud.signOut();
+                                },
+                                icon: const Icon(
+                                  Icons.logout_rounded,
+                                  size: 18,
+                                  color: Colors.redAccent,
+                                ),
+                                label: Text(
+                                  isEn ? 'Sign Out' : 'Hesaptan Çık',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.redAccent,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: Colors.redAccent.withValues(alpha: 0.12),
+                                  side: BorderSide(
+                                    color: Colors.redAccent.withValues(alpha: 0.45),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  shape: const StadiumBorder(),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
