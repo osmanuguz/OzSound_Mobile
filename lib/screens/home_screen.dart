@@ -9,6 +9,7 @@ import '../l10n/app_strings.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
+import '../utils/timed_lyrics.dart';
 import '../widgets/auth_sheet.dart';
 import '../widgets/oz_glass.dart';
 import '../widgets/oz_verified_badge.dart';
@@ -4471,15 +4472,21 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 18),
-            Text(
-              (panelTrack.lyrics ?? '').trim().isNotEmpty
-                  ? (panelTrack.lyrics ?? '').trim()
-                  : (isEn
-                      ? 'Instrumental or no lyrics added yet.'
-                      : 'Bu parça enstrümantal veya henüz söz eklenmemiş.'),
-              maxLines: 8,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, height: 1.7, color: muted),
+            _TabletLiveLyricsPanel(
+              track: panelTrack,
+              isCurrent: music.activeTrackId == panelTrack.id,
+              isPlaying: music.isPlaying,
+              currentSec: music.position.inMilliseconds / 1000.0,
+              dark: dark,
+              isEn: isEn,
+              fg: fg,
+              muted: muted,
+              onSeekSec: (sec) async {
+                if (music.activeTrackId != panelTrack.id) {
+                  await music.playTrack(panelTrack.id);
+                }
+                await music.seek(Duration(milliseconds: (sec * 1000).round()));
+              },
             ),
           ],
           if (recentReposts.isNotEmpty) ...[
@@ -4831,6 +4838,147 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _TabletLiveLyricsPanel extends StatefulWidget {
+  const _TabletLiveLyricsPanel({
+    required this.track,
+    required this.isCurrent,
+    required this.isPlaying,
+    required this.currentSec,
+    required this.dark,
+    required this.isEn,
+    required this.fg,
+    required this.muted,
+    required this.onSeekSec,
+  });
+
+  final Track track;
+  final bool isCurrent;
+  final bool isPlaying;
+  final double currentSec;
+  final bool dark;
+  final bool isEn;
+  final Color fg;
+  final Color muted;
+  final void Function(double sec) onSeekSec;
+
+  @override
+  State<_TabletLiveLyricsPanel> createState() => _TabletLiveLyricsPanelState();
+}
+
+class _TabletLiveLyricsPanelState extends State<_TabletLiveLyricsPanel> {
+  final ScrollController _scrollCtrl = ScrollController();
+  List<TimedLyricLine> _lines = const [];
+  List<GlobalKey> _keys = const [];
+  int _lastActiveIdx = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _rebuildLines();
+  }
+
+  void _rebuildLines() {
+    _lines = parseTimedLyricsWithInterludes(
+      widget.track.lyrics,
+      widget.track.durationSec > 0 ? widget.track.durationSec : 180,
+    );
+    _keys = List<GlobalKey>.generate(_lines.length, (_) => GlobalKey());
+    _lastActiveIdx = -1;
+  }
+
+  @override
+  void didUpdateWidget(covariant _TabletLiveLyricsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.track.id != widget.track.id ||
+        oldWidget.track.lyrics != widget.track.lyrics ||
+        oldWidget.track.durationSec != widget.track.durationSec) {
+      _rebuildLines();
+    }
+    final activeIdx =
+        widget.isCurrent ? getActiveLyricIndex(_lines, widget.currentSec) : -1;
+    if (activeIdx != _lastActiveIdx &&
+        activeIdx >= 0 &&
+        activeIdx < _keys.length &&
+        (widget.isPlaying || widget.currentSec > 0.4)) {
+      _lastActiveIdx = activeIdx;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _keys[activeIdx].currentContext;
+        if (ctx != null && mounted) {
+          Scrollable.ensureVisible(
+            ctx,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            alignment: 0.42,
+          );
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_lines.isEmpty) {
+      return Text(
+        widget.isEn
+            ? 'Instrumental or no lyrics added yet.'
+            : 'Bu parça enstrümantal veya henüz söz eklenmemiş.',
+        style: TextStyle(fontSize: 12, color: widget.muted),
+      );
+    }
+
+    final activeIdx =
+        widget.isCurrent ? getActiveLyricIndex(_lines, widget.currentSec) : -1;
+
+    return SizedBox(
+      height: 210,
+      child: SingleChildScrollView(
+        controller: _scrollCtrl,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: List.generate(_lines.length, (idx) {
+            final line = _lines[idx];
+            final isActive = idx == activeIdx;
+            final isPast = activeIdx >= 0 && idx < activeIdx;
+            return InkWell(
+              key: _keys[idx],
+              onTap: () => widget.onSeekSec(line.timeSec),
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+                child: AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 180),
+                  style: TextStyle(
+                    fontSize: line.isInterlude ? 13 : (isActive ? 14 : 13),
+                    letterSpacing: line.isInterlude ? 3.5 : 0,
+                    height: 1.45,
+                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
+                    color: line.isInterlude
+                        ? (isActive
+                            ? const Color(0xFFFF5500)
+                            : widget.muted.withValues(alpha: 0.45))
+                        : isActive
+                            ? (widget.dark ? Colors.white : const Color(0xFF171717))
+                            : isPast
+                                ? widget.muted.withValues(alpha: 0.52)
+                                : widget.muted.withValues(alpha: 0.80),
+                  ),
+                  child: Text(line.text),
+                ),
+              ),
+            );
+          }),
+        ),
       ),
     );
   }
