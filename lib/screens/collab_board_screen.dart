@@ -47,7 +47,7 @@ class _CollabBoardScreenState extends State<CollabBoardScreen> {
     final contactCtrl = TextEditingController();
     var selectedRole = 'Vokal';
     var selectedGenre = 'Indie / Alternatif';
-    final dialogBg = dark ? const Color(0xFF14141A) : Colors.white;
+    final dialogBg = dark ? const Color(0xFF131316) : Colors.white;
 
     await showDialog<void>(
       context: context,

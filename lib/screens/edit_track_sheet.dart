@@ -116,7 +116,7 @@ class _EditTrackSheetState extends State<EditTrackSheet> {
   @override
   Widget build(BuildContext context) {
     final dark = context.watch<MusicProvider>().darkMode;
-    final bg = dark ? const Color(0xFF121212) : Colors.white;
+    final bg = dark ? const Color(0xFF131316) : Colors.white;
     final border = dark ? const Color(0xFF2A2A2A) : const Color(0xFFE0E0E0);
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
     final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);

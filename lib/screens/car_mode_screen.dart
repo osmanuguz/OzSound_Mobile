@@ -160,7 +160,7 @@ class _CarModeScreenState extends State<CarModeScreen> {
             child: LinearProgressIndicator(
               value: progress.clamp(0.0, 1.0),
               minHeight: 6,
-              backgroundColor: const Color(0xFF262626),
+              backgroundColor: const Color(0xFF242429),
               valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFF5500)),
             ),
           ),
@@ -236,7 +236,7 @@ class _CarModeScreenState extends State<CarModeScreen> {
             style: OutlinedButton.styleFrom(
               backgroundColor: track.likedByMe
                   ? const Color(0xFFFF5500).withValues(alpha: 0.14)
-                  : const Color(0xFF141414),
+                  : const Color(0xFF131316),
               side: BorderSide(
                 color: track.likedByMe
                     ? const Color(0xFFFF5500)
@@ -254,8 +254,8 @@ class _CarModeScreenState extends State<CarModeScreen> {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF121212),
-          border: Border.all(color: const Color(0xFF262626)),
+          color: const Color(0xFF131316),
+          border: Border.all(color: const Color(0xFF242429)),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(

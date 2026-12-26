@@ -133,7 +133,7 @@ class _AuthSheetState extends State<_AuthSheet> {
     final music = context.watch<MusicProvider>();
     final isEn = music.lang == 'en';
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF141414) : Colors.white;
+    final bg = isDark ? const Color(0xFF131316) : Colors.white;
     final cardBg = isDark ? const Color(0xFF1F1F1F) : const Color(0xFFF3F4F6);
     final fg = isDark ? Colors.white : const Color(0xFF111827);
     final muted = isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);

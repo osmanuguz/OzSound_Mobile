@@ -78,9 +78,9 @@ class _DirectMessagesScreenState extends State<DirectMessagesScreen> {
     final cloud = context.watch<CloudSyncService>();
     final dark = music.darkMode;
     final isEn = music.lang == 'en';
-    final bg = dark ? const Color(0xFF0C0C0C) : const Color(0xFFFAFAFA);
-    final surface = dark ? const Color(0xFF141414) : Colors.white;
-    final border = dark ? const Color(0xFF242424) : const Color(0xFFE5E5E5);
+    final bg = dark ? const Color(0xFF0B0B0D) : const Color(0xFFFAFAFA);
+    final surface = dark ? const Color(0xFF131316) : Colors.white;
+    final border = dark ? const Color(0xFF242429) : const Color(0xFFE5E5E5);
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
     final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
 
@@ -444,10 +444,10 @@ class _DirectChatRoomScreenState extends State<DirectChatRoomScreen> {
     final cloud = context.read<CloudSyncService>();
     final dark = music.darkMode;
     final isEn = music.lang == 'en';
-    final bg = dark ? const Color(0xFF141414) : Colors.white;
+    final bg = dark ? const Color(0xFF131316) : Colors.white;
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
     final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
-    final border = dark ? const Color(0xFF262626) : const Color(0xFFE5E5E5);
+    final border = dark ? const Color(0xFF242429) : const Color(0xFFE5E5E5);
 
     final searchCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
@@ -609,9 +609,9 @@ class _DirectChatRoomScreenState extends State<DirectChatRoomScreen> {
     final cloud = context.watch<CloudSyncService>();
     final dark = music.darkMode;
     final isEn = music.lang == 'en';
-    final bg = dark ? const Color(0xFF0C0C0C) : const Color(0xFFFAFAFA);
-    final surface = dark ? const Color(0xFF161616) : Colors.white;
-    final border = dark ? const Color(0xFF262626) : const Color(0xFFE5E5E5);
+    final bg = dark ? const Color(0xFF0B0B0D) : const Color(0xFFFAFAFA);
+    final surface = dark ? const Color(0xFF131316) : Colors.white;
+    final border = dark ? const Color(0xFF242429) : const Color(0xFFE5E5E5);
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
     final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
 

@@ -198,36 +198,33 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                               borderRadius: BorderRadius.circular(99),
                             ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-                            child: OzGlassBar(
-                              darkMode: dark,
-                              borderRadius: 18,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 8,
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
+                            decoration: BoxDecoration(
+                              color: dark ? const Color(0xFF0B0B0D) : Colors.white,
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: dark
+                                      ? const Color(0xFF1E1E22)
+                                      : const Color(0xFFE5E5E5),
+                                ),
                               ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(
-                                      color: accent,
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: accent.withValues(alpha: 0.85),
-                                          blurRadius: 10,
-                                        ),
-                                      ],
-                                    ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: const BoxDecoration(
+                                    color: accent,
+                                    shape: BoxShape.circle,
                                   ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      '${AppStrings.of(music.lang, 'nowPlaying').toUpperCase()} · ${track.genre}',
-                                      maxLines: 1,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    '${AppStrings.of(music.lang, 'nowPlaying').toUpperCase()} · ${track.genre}',
+                                    maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 11,
@@ -275,7 +272,6 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                 ],
                               ),
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -418,7 +414,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                           ? track.title.substring(0, 2).toUpperCase()
                           : track.title.toUpperCase(),
                       style: TextStyle(
-                        color: dark ? Colors.white : const Color(0xFF262626),
+                        color: dark ? Colors.white : const Color(0xFF242429),
                         fontSize: 52,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -1,
@@ -506,7 +502,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
               const SizedBox(width: 8),
               PopupMenuButton<String>(
                 tooltip: music.lang == 'en' ? 'More options' : 'Daha fazla seçenek',
-                color: dark ? const Color(0xFF14141A) : Colors.white,
+                color: dark ? const Color(0xFF131316) : Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(color: border),
@@ -873,7 +869,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
               // Uyku Zamanlayıcısı cam hapı
               PopupMenuButton<int?>(
                 onSelected: (val) => music.setSleepTimer(val == 0 ? null : val),
-                color: dark ? const Color(0xFF14141A) : Colors.white,
+                color: dark ? const Color(0xFF131316) : Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                   side: BorderSide(color: border),

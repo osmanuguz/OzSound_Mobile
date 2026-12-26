@@ -305,7 +305,7 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
                             children: [
                               CircleAvatar(
                                 radius: 26,
-                                backgroundColor: const Color(0xFF262626),
+                                backgroundColor: const Color(0xFF242429),
                                 backgroundImage: previewImg,
                                 child: previewImg == null
                                     ? Text(
@@ -1699,7 +1699,7 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: dark ? const Color(0xFF14141A) : Colors.white,
+        backgroundColor: dark ? const Color(0xFF131316) : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: border),

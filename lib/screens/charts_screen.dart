@@ -89,7 +89,7 @@ class _ChartsScreenState extends State<ChartsScreen> {
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             initialValue: _selectedGenre,
-                            dropdownColor: dark ? const Color(0xFF14141A) : Colors.white,
+                            dropdownColor: dark ? const Color(0xFF131316) : Colors.white,
                             style: TextStyle(fontSize: 13, color: fg),
                             decoration: InputDecoration(
                               isDense: true,

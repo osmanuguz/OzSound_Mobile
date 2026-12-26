@@ -68,7 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final submitted = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: dark ? const Color(0xFF14141A) : Colors.white,
+        backgroundColor: dark ? const Color(0xFF131316) : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(
@@ -265,8 +265,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final cloud = context.read<CloudSyncService>();
     final music = context.read<MusicProvider>();
     final dark = music.darkMode;
-    final surface = dark ? const Color(0xFF141414) : Colors.white;
-    final border = dark ? const Color(0xFF262626) : const Color(0xFFE5E5E5);
+    final surface = dark ? const Color(0xFF131316) : Colors.white;
+    final border = dark ? const Color(0xFF242429) : const Color(0xFFE5E5E5);
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
     final muted = dark ? Colors.white60 : Colors.black54;
     final nameCtrl = TextEditingController(
@@ -468,8 +468,8 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         final dark = music.darkMode;
-        final bg = dark ? const Color(0xFF121212) : Colors.white;
-        final border = dark ? const Color(0xFF262626) : const Color(0xFFE5E5E5);
+        final bg = dark ? const Color(0xFF131316) : Colors.white;
+        final border = dark ? const Color(0xFF242429) : const Color(0xFFE5E5E5);
         final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
         final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
         return Container(
@@ -888,7 +888,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         context: context,
                                         builder: (dlgCtx) => AlertDialog(
                                           backgroundColor:
-                                              dark ? const Color(0xFF14141A) : Colors.white,
+                                              dark ? const Color(0xFF131316) : Colors.white,
                                           title: Text(
                                             isEn ? 'Delete Account' : 'Hesabı Kalıcı Sil',
                                             style: TextStyle(color: fg, fontWeight: FontWeight.w800),
@@ -1254,10 +1254,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final dark = music.darkMode;
 
     final surface = dark
-        ? Colors.white.withValues(alpha: 0.045)
-        : Colors.white.withValues(alpha: 0.88);
+        ? const Color(0xFF131316)
+        : Colors.white;
     final border = dark
-        ? Colors.white.withValues(alpha: 0.10)
+        ? const Color(0xFF242429)
+        : const Color(0xFFE5E5E5);
+    final hairline = dark
+        ? const Color(0xFF1E1E22)
         : const Color(0xFFE5E5E5);
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
     final muted = dark ? const Color(0xFF9CA3AF) : const Color(0xFF6B6B6B);
@@ -1275,14 +1278,14 @@ class _HomeScreenState extends State<HomeScreen> {
           bottom: false,
           child: Column(
             children: [
-              // YÜZEN CAM ÜST BAR (Web mobil görünümü: sade + açılır menü)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-                child: OzGlassBar(
-                  darkMode: dark,
-                  borderRadius: 20,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: Row(
+              // Referans M1: Tam Genişlik Mat Koyu Üst Bar
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                decoration: BoxDecoration(
+                  color: dark ? const Color(0xFF0B0B0D) : Colors.white,
+                  border: Border(bottom: BorderSide(color: hairline)),
+                ),
+                child: Row(
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(7),
@@ -1297,7 +1300,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Text(
                         'OzSound',
                         style: TextStyle(
-                          fontSize: 17,
+                          fontSize: 18,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.4,
                           color: fg,
@@ -1494,7 +1497,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       // Web'deki gibi Açılır Menü (☰)
                       PopupMenuButton<String>(
                         tooltip: music.lang == 'en' ? 'Menu' : 'Menü',
-                        color: dark ? const Color(0xFF14141A) : Colors.white,
+                        color: dark ? const Color(0xFF131316) : Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(18),
                           side: BorderSide(color: border),
@@ -1704,7 +1707,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
-              ),
 
               Expanded(
                 child: IndexedStack(
@@ -1724,52 +1726,50 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        // YÜZEN CAM ALT BAR (Keşfet, Kütüphane, Kuyruk, Listeler, Stüdyo)
-        bottomNavigationBar: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-            child: OzGlassBar(
-              darkMode: dark,
-              borderRadius: 22,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              child: BottomNavigationBar(
-                currentIndex: safeTabIndex,
-                onTap: (i) => setState(() => _tabIndex = i),
-                type: BottomNavigationBarType.fixed,
-                backgroundColor: Colors.transparent,
-                selectedItemColor: const Color(0xFFFF5500),
-                unselectedItemColor: muted,
-                selectedFontSize: 11,
-                unselectedFontSize: 11,
-                elevation: 0,
-                items: [
+        // Referans M1: Tam Genişlik Mat Koyu Alt Bar
+        bottomNavigationBar: Container(
+          decoration: BoxDecoration(
+            color: dark ? const Color(0xFF0E0E11) : Colors.white,
+            border: Border(top: BorderSide(color: hairline)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: BottomNavigationBar(
+              currentIndex: safeTabIndex,
+              onTap: (i) => setState(() => _tabIndex = i),
+              type: BottomNavigationBarType.fixed,
+              backgroundColor: Colors.transparent,
+              selectedItemColor: const Color(0xFFFF5500),
+              unselectedItemColor: muted,
+              selectedFontSize: 11,
+              unselectedFontSize: 11,
+              elevation: 0,
+              items: [
+                BottomNavigationBarItem(
+                  icon: const Icon(Icons.explore_outlined, size: 21),
+                  activeIcon: const Icon(Icons.explore_rounded, size: 22),
+                  label: AppStrings.of(music.lang, 'discover'),
+                ),
+                BottomNavigationBarItem(
+                  icon: const Icon(Icons.favorite_border, size: 21),
+                  activeIcon: const Icon(Icons.favorite_rounded, size: 22),
+                  label: AppStrings.of(music.lang, 'library'),
+                ),
+                BottomNavigationBarItem(
+                  icon: const Icon(Icons.queue_music_rounded, size: 21),
+                  label: AppStrings.of(music.lang, 'queue'),
+                ),
+                BottomNavigationBarItem(
+                  icon: const Icon(Icons.library_music_outlined, size: 21),
+                  activeIcon: const Icon(Icons.library_music_rounded, size: 22),
+                  label: AppStrings.of(music.lang, 'playlists'),
+                ),
+                if (!isListener)
                   BottomNavigationBarItem(
-                    icon: const Icon(Icons.explore_outlined, size: 20),
-                    activeIcon: const Icon(Icons.explore_rounded, size: 21),
-                    label: AppStrings.of(music.lang, 'discover'),
+                    icon: const Icon(Icons.bar_chart_rounded, size: 21),
+                    label: AppStrings.of(music.lang, 'studio'),
                   ),
-                  BottomNavigationBarItem(
-                    icon: const Icon(Icons.favorite_border, size: 20),
-                    activeIcon: const Icon(Icons.favorite_rounded, size: 21),
-                    label: AppStrings.of(music.lang, 'library'),
-                  ),
-                  BottomNavigationBarItem(
-                    icon: const Icon(Icons.queue_music_rounded, size: 20),
-                    label: AppStrings.of(music.lang, 'queue'),
-                  ),
-                  BottomNavigationBarItem(
-                    icon: const Icon(Icons.library_music_outlined, size: 20),
-                    activeIcon: const Icon(Icons.library_music_rounded, size: 21),
-                    label: AppStrings.of(music.lang, 'playlists'),
-                  ),
-                  if (!isListener)
-                    BottomNavigationBarItem(
-                      icon: const Icon(Icons.bar_chart_rounded, size: 20),
-                      label: AppStrings.of(music.lang, 'studio'),
-                    ),
-                ],
-              ),
+              ],
             ),
           ),
         ),
@@ -1803,7 +1803,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       end: Alignment.bottomRight,
                       colors: [
                         Color(0xFF2B160C),
-                        Color(0xFF141418),
+                        Color(0xFF131316),
                         Color(0xFF0E0E12),
                       ],
                     )
@@ -1992,7 +1992,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   value: music.sortBy,
-                  dropdownColor: dark ? const Color(0xFF14141A) : Colors.white,
+                  dropdownColor: dark ? const Color(0xFF131316) : Colors.white,
                   style: TextStyle(fontSize: 12, color: fg),
                   items: const [
                     DropdownMenuItem(value: 'recent', child: Text('Yeni')),
@@ -2322,30 +2322,24 @@ class _HomeScreenState extends State<HomeScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.auto_awesome_rounded, size: 15, color: Color(0xFFFF5500)),
-                    const SizedBox(width: 6),
-                    Text(
-                      isEn ? 'Artists Worth Discovering' : 'Keşfetmeye Değer Sanatçılar',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: fg,
-                      ),
-                    ),
-                  ],
+                Text(
+                  isEn ? 'Artists Worth Discovering' : 'Keşfetmeye Değer Sanatçılar',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: fg,
+                  ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 SizedBox(
-                  height: 118,
+                  height: 108,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: topArtists.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    separatorBuilder: (_, __) => const SizedBox(width: 14),
                     itemBuilder: (_, i) {
                       final a = topArtists[i];
-                      final isFollowing = music.followedArtists.contains(a.name);
                       final avatarImg = decodeDataUrlImage(a.avatar);
                       return InkWell(
                         onTap: () {
@@ -2355,121 +2349,73 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           );
                         },
-                        borderRadius: BorderRadius.circular(16),
-                        child: OzGlassCard(
-                          darkMode: dark,
-                          borderRadius: 16,
-                          padding: const EdgeInsets.all(10),
-                          child: SizedBox(
-                            width: 132,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 34,
-                                      height: 34,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: avatarImg == null
-                                            ? const LinearGradient(
-                                                colors: [Color(0xFFFF5500), Color(0xFFFF8C42)],
-                                              )
-                                            : null,
-                                        image: avatarImg != null
-                                            ? DecorationImage(image: avatarImg, fit: BoxFit.cover)
-                                            : null,
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: avatarImg == null
-                                          ? Text(
-                                              a.name.substring(0, 1).toUpperCase(),
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 14,
-                                              ),
-                                            )
-                                          : null,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Flexible(
-                                                child: Text(
-                                                  a.name,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: fg,
-                                                  ),
-                                                ),
-                                              ),
-                                              if (a.verified) ...[
-                                                const SizedBox(width: 3),
-                                                const OzVerifiedBadge(size: 13),
-                                              ],
-                                            ],
-                                          ),
-                                          Text(
-                                            '${a.tracks} ${isEn ? 'tracks' : 'parça'}',
-                                            style: TextStyle(fontSize: 10.5, color: muted),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
+                        borderRadius: BorderRadius.circular(14),
+                        child: SizedBox(
+                          width: 74,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 68,
+                                height: 68,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: surface,
+                                  border: Border.all(color: border, width: 1),
+                                  gradient: avatarImg == null
+                                      ? const LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: [Color(0xFF2A150B), Color(0xFF17171B)],
+                                        )
+                                      : null,
+                                  image: avatarImg != null
+                                      ? DecorationImage(image: avatarImg, fit: BoxFit.cover)
+                                      : null,
                                 ),
-                                const Spacer(),
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 28,
-                                  child: OutlinedButton(
-                                    onPressed: () {
-                                      final willFollow = !isFollowing;
-                                      music.toggleFollowArtist(a.name);
-                                      cloud.toggleCloudArtistFollow(a.name, willFollow);
-                                    },
-                                    style: OutlinedButton.styleFrom(
-                                      padding: EdgeInsets.zero,
-                                      backgroundColor: isFollowing
-                                          ? const Color(0xFFFF5500).withValues(alpha: 0.16)
-                                          : Colors.transparent,
-                                      side: BorderSide(
-                                        color: isFollowing
-                                            ? const Color(0xFFFF5500)
-                                            : border,
-                                      ),
-                                      shape: const StadiumBorder(),
-                                    ),
+                                alignment: Alignment.center,
+                                child: avatarImg == null
+                                    ? Text(
+                                        a.name.substring(0, 1).toUpperCase(),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 22,
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Flexible(
                                     child: Text(
-                                      isFollowing
-                                          ? (isEn ? 'Following' : 'Takip Ediliyor')
-                                          : (isEn ? 'Follow' : 'Takip Et'),
+                                      a.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: isFollowing ? const Color(0xFFFF5500) : fg,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: fg,
                                       ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
+                                  if (a.verified) ...[
+                                    const SizedBox(width: 3),
+                                    const OzVerifiedBadge(size: 12),
+                                  ],
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       );
                     },
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
               ],
             );
           },
@@ -3545,149 +3491,134 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-      child: GestureDetector(
-        onVerticalDragEnd: (details) {
-          if ((details.primaryVelocity ?? 0) > 160) {
-            setState(() => _miniPlayerDocked = true);
-          } else if ((details.primaryVelocity ?? 0) < -180) {
-            _openNowPlaying();
-          }
-        },
-        child: InkWell(
-          onTap: _openNowPlaying,
-          borderRadius: BorderRadius.circular(20),
-          child: OzGlassBar(
-            darkMode: dark,
-            borderRadius: 20,
-            padding: EdgeInsets.zero,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Küçük aşağı çekme tutamacı (sitedeki gibi sola küçültme ipucu)
-                Center(
-                  child: Container(
-                    width: 28,
-                    height: 3,
-                    margin: const EdgeInsets.only(top: 5),
-                    decoration: BoxDecoration(
-                      color: muted.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 4, 6, 6),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
-                          gradient: coverImg == null
-                              ? const LinearGradient(
-                                  colors: [Color(0xFFFF5500), Color(0xFF3A1608)],
-                                )
-                              : null,
-                          image: coverImg != null
-                              ? DecorationImage(image: coverImg, fit: BoxFit.cover)
-                              : null,
-                        ),
-                        alignment: Alignment.center,
-                        child: coverImg == null
-                            ? Text(
-                                track.title.isNotEmpty ? track.title[0].toUpperCase() : 'O',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 15,
-                                ),
+    // Referans M1: Tam Genişlik Mat Mini Oynatıcı (Üstte 2px turuncu ilerleme çizgisi)
+    return GestureDetector(
+      onVerticalDragEnd: (details) {
+        if ((details.primaryVelocity ?? 0) > 160) {
+          setState(() => _miniPlayerDocked = true);
+        } else if ((details.primaryVelocity ?? 0) < -180) {
+          _openNowPlaying();
+        }
+      },
+      child: InkWell(
+        onTap: _openNowPlaying,
+        child: Container(
+          decoration: BoxDecoration(
+            color: dark ? const Color(0xFF0E0E11) : Colors.white,
+            border: Border(
+              top: BorderSide(
+                color: dark ? const Color(0xFF1E1E22) : const Color(0xFFE5E5E5),
+              ),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LinearProgressIndicator(
+                value: progress,
+                minHeight: 2,
+                backgroundColor: dark ? const Color(0xFF1E1E22) : const Color(0xFFE5E5E5),
+                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFF5500)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: border),
+                        gradient: coverImg == null
+                            ? const LinearGradient(
+                                colors: [Color(0xFF2A150B), Color(0xFF17171B)],
                               )
                             : null,
+                        image: coverImg != null
+                            ? DecorationImage(image: coverImg, fit: BoxFit.cover)
+                            : null,
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              track.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: fg,
+                      alignment: Alignment.center,
+                      child: coverImg == null
+                          ? Text(
+                              track.title.isNotEmpty ? track.title[0].toUpperCase() : 'O',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
                               ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: fg,
                             ),
-                            Text(
-                              '${track.artist} · ${formatTime(music.position.inSeconds.clamp(0, totalSec))} / ${formatTime(totalSec)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                                color: muted,
-                              ),
+                          ),
+                          Text(
+                            '${track.artist} · ${formatTime(music.position.inSeconds.clamp(0, totalSec))}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                              color: muted,
                             ),
-                          ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: music.lang == 'en' ? 'Minimize to left' : 'Sola küçült',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                      onPressed: () => setState(() => _miniPlayerDocked = true),
+                      icon: Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: muted),
+                    ),
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      onPressed: music.playPrev,
+                      icon: Icon(Icons.skip_previous_rounded, size: 22, color: fg),
+                    ),
+                    InkWell(
+                      onTap: music.togglePlayPause,
+                      borderRadius: BorderRadius.circular(99),
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFFF5500),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          music.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                          size: 20,
+                          color: Colors.white,
                         ),
                       ),
-                      IconButton(
-                        tooltip: music.lang == 'en' ? 'Minimize to left' : 'Sola küçült',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-                        onPressed: () => setState(() => _miniPlayerDocked = true),
-                        icon: Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: muted),
-                      ),
-                      IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        onPressed: music.playPrev,
-                        icon: Icon(Icons.skip_previous_rounded, size: 22, color: fg),
-                      ),
-                      InkWell(
-                        onTap: music.togglePlayPause,
-                        borderRadius: BorderRadius.circular(99),
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFF5500),
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFFF5500).withValues(alpha: 0.45),
-                                blurRadius: 12,
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            music.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                            size: 21,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        onPressed: music.playNext,
-                        icon: Icon(Icons.skip_next_rounded, size: 22, color: fg),
-                      ),
-                    ],
-                  ),
+                    ),
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      onPressed: music.playNext,
+                      icon: Icon(Icons.skip_next_rounded, size: 22, color: fg),
+                    ),
+                  ],
                 ),
-                LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 2.5,
-                  backgroundColor: border,
-                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFF5500)),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

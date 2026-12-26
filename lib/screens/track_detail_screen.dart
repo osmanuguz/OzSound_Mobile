@@ -57,7 +57,7 @@ class _TrackDetailScreenState extends State<TrackDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: dark ? const Color(0xFF14141A) : Colors.white,
+        backgroundColor: dark ? const Color(0xFF131316) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
