@@ -10,6 +10,7 @@ import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../widgets/oz_glass.dart';
+import '../widgets/oz_verified_badge.dart';
 import 'artist_profile_screen.dart';
 import 'wrapped_card_sheet.dart';
 
@@ -243,11 +244,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                                       ),
                                       if (cloud.isAdmin) ...[
                                         const SizedBox(width: 5),
-                                        const Icon(
-                                          Icons.verified_rounded,
-                                          size: 16,
-                                          color: Color(0xFFD4D4D8),
-                                        ),
+                                        const OzVerifiedBadge(size: 16),
                                       ],
                                     ],
                                   ),

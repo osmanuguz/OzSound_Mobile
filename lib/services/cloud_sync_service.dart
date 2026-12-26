@@ -702,6 +702,47 @@ class CloudSyncService extends ChangeNotifier {
     }
   }
 
+  /// Kullanıcının Firestore profilini ve Firebase Auth hesabını kalıcı olarak siler.
+  Future<String?> deleteMyAccount({bool isEn = false}) async {
+    final u = _user;
+    if (!_firebaseAvailable || u == null) {
+      return isEn ? 'No active session found.' : 'Aktif oturum bulunamadı.';
+    }
+    _busy = true;
+    notifyListeners();
+    try {
+      final uid = u.uid;
+      try {
+        await FirebaseFirestore.instance.collection('users').doc(uid).delete();
+      } catch (_) {}
+      try {
+        await FirebaseFirestore.instance.collection('public_profiles').doc(uid).delete();
+      } catch (_) {}
+      await u.delete();
+      _cloudReady = false;
+      _lastSyncedJson = '';
+      try {
+        await _googleSignIn.signOut();
+      } catch (_) {}
+      _music.resetUserSession();
+      return null;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        return isEn
+            ? 'For security, please sign out and sign in again before deleting your account.'
+            : 'Güvenlik için hesabını silmeden önce çıkış yapıp tekrar giriş yapman gerekiyor.';
+      }
+      return isEn
+          ? 'Could not delete account (${e.code}).'
+          : 'Hesap silinemedi (${e.code}).';
+    } catch (e) {
+      return isEn ? 'Could not delete account: $e' : 'Hesap silinemedi: $e';
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
   void _subscribeCommunityFeeds() {
     _publicProfilesSub = FirebaseFirestore.instance
         .collection('public_profiles')

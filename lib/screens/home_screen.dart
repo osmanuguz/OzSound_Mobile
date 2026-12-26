@@ -11,6 +11,7 @@ import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../widgets/auth_sheet.dart';
 import '../widgets/oz_glass.dart';
+import '../widgets/oz_verified_badge.dart';
 import '../widgets/qr_share_sheet.dart';
 import '../widgets/studio_tools_card.dart';
 import '../widgets/waveform_bars.dart';
@@ -846,35 +847,107 @@ class _HomeScreenState extends State<HomeScreen> {
                           if (cloud.user == null) return const SizedBox.shrink();
                           return Padding(
                             padding: const EdgeInsets.only(top: 16),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton.icon(
-                                onPressed: () async {
-                                  Navigator.of(context).pop();
-                                  await cloud.signOut();
-                                },
-                                icon: const Icon(
-                                  Icons.logout_rounded,
-                                  size: 18,
-                                  color: Colors.redAccent,
-                                ),
-                                label: Text(
-                                  isEn ? 'Sign Out' : 'Hesaptan Çık',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.redAccent,
+                            child: Column(
+                              children: [
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () async {
+                                      Navigator.of(context).pop();
+                                      await cloud.signOut();
+                                    },
+                                    icon: const Icon(
+                                      Icons.logout_rounded,
+                                      size: 18,
+                                      color: Colors.redAccent,
+                                    ),
+                                    label: Text(
+                                      isEn ? 'Sign Out' : 'Hesaptan Çık',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.redAccent,
+                                      ),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: Colors.redAccent.withValues(alpha: 0.12),
+                                      side: BorderSide(
+                                        color: Colors.redAccent.withValues(alpha: 0.45),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(vertical: 12),
+                                      shape: const StadiumBorder(),
+                                    ),
                                   ),
                                 ),
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: Colors.redAccent.withValues(alpha: 0.12),
-                                  side: BorderSide(
-                                    color: Colors.redAccent.withValues(alpha: 0.45),
+                                const SizedBox(height: 8),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: TextButton.icon(
+                                    onPressed: () async {
+                                      final ok = await showDialog<bool>(
+                                        context: context,
+                                        builder: (dlgCtx) => AlertDialog(
+                                          backgroundColor:
+                                              dark ? const Color(0xFF14141A) : Colors.white,
+                                          title: Text(
+                                            isEn ? 'Delete Account' : 'Hesabı Kalıcı Sil',
+                                            style: TextStyle(color: fg, fontWeight: FontWeight.w800),
+                                          ),
+                                          content: Text(
+                                            isEn
+                                                ? 'Are you sure you want to permanently delete your OzSound account? This cannot be undone.'
+                                                : 'OzSound hesabını kalıcı olarak silmek istediğine emin misin? Bu işlem geri alınamaz.',
+                                            style: TextStyle(color: muted, fontSize: 13),
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () => Navigator.of(dlgCtx).pop(false),
+                                              child: Text(isEn ? 'Cancel' : 'İptal'),
+                                            ),
+                                            FilledButton(
+                                              onPressed: () => Navigator.of(dlgCtx).pop(true),
+                                              style: FilledButton.styleFrom(
+                                                backgroundColor: Colors.redAccent,
+                                              ),
+                                              child: Text(
+                                                isEn ? 'Delete' : 'Kalıcı Sil',
+                                                style: const TextStyle(color: Colors.white),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                      if (ok != true || !mounted) return;
+                                      Navigator.of(context).pop();
+                                      final err = await cloud.deleteMyAccount(isEn: isEn);
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            err ??
+                                                (isEn
+                                                    ? 'Your account has been permanently deleted.'
+                                                    : 'Hesabın kalıcı olarak silindi.'),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(
+                                      Icons.delete_forever_rounded,
+                                      size: 16,
+                                      color: Colors.redAccent,
+                                    ),
+                                    label: Text(
+                                      isEn ? 'Delete Account Permanently' : 'Hesabı Kalıcı Sil',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.redAccent,
+                                      ),
+                                    ),
                                   ),
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                  shape: const StadiumBorder(),
                                 ),
-                              ),
+                              ],
                             ),
                           );
                         },
@@ -2039,11 +2112,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 if (acc.verified) ...[
                                   const SizedBox(width: 4),
-                                  const Icon(
-                                    Icons.verified_rounded,
-                                    size: 13,
-                                    color: Color(0xFFFF5500),
-                                  ),
+                                  const OzVerifiedBadge(size: 14),
                                 ],
                               ],
                             ),
@@ -2212,10 +2281,18 @@ class _HomeScreenState extends State<HomeScreen> {
               bool verified,
               int tracks,
             })>[];
+            final myUid = cloud.user?.uid ?? '';
+            final mySelfKey = normalizeArtistKey(
+              (music.myProfile['displayName']?.trim().isNotEmpty == true)
+                  ? music.myProfile['displayName']!
+                  : (cloud.user?.displayName ?? ''),
+            );
             for (final p in cloud.publicProfiles) {
               if (p.accountRole == 'listener') continue;
+              if (myUid.isNotEmpty && p.uid == myUid) continue;
               final name = p.displayName.trim();
               final k = name.toLowerCase();
+              if (mySelfKey.isNotEmpty && normalizeArtistKey(name) == mySelfKey) continue;
               if (name.isEmpty || seenKeys.contains(k)) continue;
               seenKeys.add(k);
               final cnt = trackCounts[k] ?? 0;
@@ -2229,6 +2306,7 @@ class _HomeScreenState extends State<HomeScreen> {
             for (final t in music.tracks) {
               final name = t.artist.trim();
               final k = name.toLowerCase();
+              if (mySelfKey.isNotEmpty && normalizeArtistKey(name) == mySelfKey) continue;
               if (name.isEmpty || seenKeys.contains(k)) continue;
               seenKeys.add(k);
               final cnt = trackCounts[k] ?? 1;
@@ -2336,11 +2414,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               ),
                                               if (a.verified) ...[
                                                 const SizedBox(width: 3),
-                                                const Icon(
-                                                  Icons.verified_rounded,
-                                                  size: 13,
-                                                  color: Color(0xFFFF5500),
-                                                ),
+                                                const OzVerifiedBadge(size: 13),
                                               ],
                                             ],
                                           ),

@@ -11,6 +11,7 @@ import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../widgets/oz_glass.dart';
+import '../widgets/oz_verified_badge.dart';
 import '../widgets/qr_share_sheet.dart';
 import 'direct_messages_screen.dart';
 import 'track_detail_screen.dart';
@@ -66,6 +67,11 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
     String? draftBanner = currentBanner;
     bool removeAvatar = false;
     bool removeBanner = false;
+    final musicInit = context.read<MusicProvider>();
+    final isOwnEditing = (musicInit.myProfile['displayName'] ?? '').trim().toLowerCase() ==
+        widget.artist.trim().toLowerCase();
+    String draftRole =
+        musicInit.myProfile['accountRole'] == 'listener' ? 'listener' : 'artist';
 
     showModalBottomSheet<void>(
       context: context,
@@ -142,6 +148,78 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
                             ],
                           ),
                           const SizedBox(height: 8),
+                          if (isOwnEditing) ...[
+                            Text(
+                              'HESAP TÜRÜ',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                                color: muted,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => setModalState(() => draftRole = 'listener'),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: draftRole == 'listener'
+                                            ? accent.withValues(alpha: 0.16)
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: draftRole == 'listener' ? accent : border,
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        'Dinleyici Hesabı',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: draftRole == 'listener' ? accent : fg,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => setModalState(() => draftRole = 'artist'),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: draftRole == 'artist'
+                                            ? accent.withValues(alpha: 0.16)
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: draftRole == 'artist' ? accent : border,
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        'Sanatçı Hesabı',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: draftRole == 'artist' ? accent : fg,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                          ],
                           // Banner / Kapak Fotoğrafı Seçici
                           Container(
                             height: 92,
@@ -339,7 +417,7 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
                                 music.updateMyProfile(
                                   displayName: music.myProfile['displayName'] ?? widget.artist,
                                   bio: bioCtrl.text,
-                                  accountRole: music.myProfile['accountRole'] ?? 'artist',
+                                  accountRole: draftRole,
                                   instagram: igCtrl.text,
                                   youtube: ytCtrl.text,
                                   website: webCtrl.text,
@@ -1381,8 +1459,8 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.verified_rounded, size: 17, color: accent),
-                                  const SizedBox(width: 5),
+                                  const OzVerifiedBadge(size: 17),
+                                  const SizedBox(width: 6),
                                   Text(
                                     isEn ? 'Verified by OzSound' : 'OzSound Doğrulandı',
                                     style: const TextStyle(
@@ -1467,20 +1545,21 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
                         color: music.shuffle ? accent : muted,
                       ),
                     ),
-                    glassPillButton(
-                      onTap: () {
-                        final willFollow = !isFollowed;
-                        music.toggleFollowArtist(artist);
-                        cloud.toggleCloudArtistFollow(artist, willFollow);
-                      },
-                      icon: isFollowed
-                          ? Icons.how_to_reg_rounded
-                          : Icons.person_add_alt_1_outlined,
-                      label: isFollowed
-                          ? (isEn ? 'Following' : 'Takip Ediliyor')
-                          : (isEn ? 'Follow' : 'Takip Et'),
-                      highlighted: isFollowed,
-                    ),
+                    if (!isMyProfile)
+                      glassPillButton(
+                        onTap: () {
+                          final willFollow = !isFollowed;
+                          music.toggleFollowArtist(artist);
+                          cloud.toggleCloudArtistFollow(artist, willFollow);
+                        },
+                        icon: isFollowed
+                            ? Icons.how_to_reg_rounded
+                            : Icons.person_add_alt_1_outlined,
+                        label: isFollowed
+                            ? (isEn ? 'Following' : 'Takip Ediliyor')
+                            : (isEn ? 'Follow' : 'Takip Et'),
+                        highlighted: isFollowed,
+                      ),
                     glassPillButton(
                       onTap: () async {
                         final bioUrl =
