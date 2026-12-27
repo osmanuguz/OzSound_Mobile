@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/catalog_tracks.dart';
 import '../l10n/app_strings.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
@@ -4487,6 +4488,140 @@ class _HomeScreenState extends State<HomeScreen> {
                   await music.playTrack(panelTrack.id);
                 }
                 await music.seek(Duration(milliseconds: (sec * 1000).round()));
+              },
+            ),
+            // Sanatçı Hakkında Kartı (Fotoğraf solda, ad + kısa biyografi sağda, Detayları Gör -> Hakkımda)
+            const SizedBox(height: 16),
+            Builder(
+              builder: (_) {
+                final artLower = panelTrack.artist.trim().toLowerCase();
+                final customProf = music.artistProfiles[panelTrack.artist];
+                final catMeta = kCatalogArtistMeta[panelTrack.artist];
+                final pubProf = cloud.publicProfiles
+                    .where((p) => p.displayName.trim().toLowerCase() == artLower)
+                    .firstOrNull;
+                final avatarRaw = customProf?['avatarDataUrl'] ??
+                    pubProf?.avatarDataUrl ??
+                    catMeta?.avatarUrl ??
+                    panelTrack.coverImageUrl;
+                final artAvatar = decodeDataUrlImage(avatarRaw);
+                final artBio = (customProf?['bio']?.trim().isNotEmpty == true)
+                    ? customProf!['bio']!.trim()
+                    : (pubProf?.bio?.trim().isNotEmpty == true)
+                        ? pubProf!.bio!.trim()
+                        : (catMeta?.bio ??
+                            (isEn
+                                ? 'Independent artist sharing original music on OzSound.'
+                                : 'OzSound üzerinde sesini duyuran bağımsız sanatçı.'));
+                final artVerified = (pubProf?.isVerifiedAdmin ?? false) ||
+                    kVerifiedCatalogArtists.any((a) => a.trim().toLowerCase() == artLower);
+                return Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: border),
+                              color: dark ? const Color(0xFF0B0B0D) : Colors.white,
+                              image: artAvatar != null
+                                  ? DecorationImage(image: artAvatar, fit: BoxFit.cover)
+                                  : null,
+                            ),
+                            alignment: Alignment.center,
+                            child: artAvatar == null
+                                ? Text(
+                                    panelTrack.artist.isNotEmpty
+                                        ? panelTrack.artist[0].toUpperCase()
+                                        : 'O',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: fg,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        panelTrack.artist,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: fg,
+                                        ),
+                                      ),
+                                    ),
+                                    if (artVerified) ...[
+                                      const SizedBox(width: 4),
+                                      const OzVerifiedBadge(size: 13),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  artBio,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 11, height: 1.4, color: muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => ArtistProfileScreen(
+                                artist: panelTrack.artist,
+                                initialTab: 'about',
+                              ),
+                            ),
+                          );
+                        },
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: dark ? const Color(0xFF0B0B0D) : Colors.white,
+                          side: BorderSide(color: border),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: Text(
+                          isEn ? 'View Details' : 'Detayları Gör',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: fg,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
               },
             ),
           ],

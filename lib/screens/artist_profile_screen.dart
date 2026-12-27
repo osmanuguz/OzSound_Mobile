@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../data/catalog_tracks.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
@@ -39,16 +40,17 @@ const Map<String, ({String bio, int baseFollowers})> kArtistProfiles = {
 
 /// Seçenek 3 — Editoryal Sahne & Öne Çıkanlar Sanatçı Profili
 class ArtistProfileScreen extends StatefulWidget {
-  const ArtistProfileScreen({super.key, required this.artist});
+  const ArtistProfileScreen({super.key, required this.artist, this.initialTab});
 
   final String artist;
+  final String? initialTab;
 
   @override
   State<ArtistProfileScreen> createState() => _ArtistProfileScreenState();
 }
 
 class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
-  String _activeTab = ''; // 'tracks' | 'playlists' | 'reposts' | 'about'
+  late String _activeTab = widget.initialTab ?? ''; // 'tracks' | 'playlists' | 'reposts' | 'about'
 
   void _openEditSheet(
     BuildContext context,
@@ -483,7 +485,11 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
         .firstOrNull;
     final myDisplayName = (music.myProfile['displayName'] ?? '').trim().toLowerCase();
     final isMyProfile = myDisplayName.isNotEmpty && myDisplayName == artistLower;
-    final isVerified = (matchedPublic?.isVerifiedAdmin ?? false) || artistTracks.length >= 10;
+    final isCatalogVerified = kVerifiedCatalogArtists
+        .any((a) => a.trim().toLowerCase() == artistLower);
+    final isVerified = (matchedPublic?.isVerifiedAdmin ?? false) ||
+        isCatalogVerified ||
+        artistTracks.length >= 10;
     final isListenerProfile =
         ((matchedPublic?.accountRole == 'listener') ||
             (isMyProfile && music.isListenerAccount)) &&
@@ -509,13 +515,16 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
     }
 
     final isFollowed = music.followedArtists.contains(artist);
+    final catalogMeta = kCatalogArtistMeta[artist];
     final defaultProfile = kArtistProfiles[artist] ??
-        (
-          bio: isEn
-              ? 'Independent artist sharing music on OzSound.'
-              : 'OzSound üzerinde bağımsız olarak müziklerini yayınlayan sanatçı.',
-          baseFollowers: 0,
-        );
+        (catalogMeta != null
+            ? (bio: catalogMeta.bio, baseFollowers: catalogMeta.baseFollowers)
+            : (
+                bio: isEn
+                    ? 'Independent artist sharing music on OzSound.'
+                    : 'OzSound üzerinde bağımsız olarak müziklerini yayınlayan sanatçı.',
+                baseFollowers: 0,
+              ));
     final custom = music.artistProfiles[artist];
 
     final activeBio = (custom?['bio']?.trim().isNotEmpty == true)

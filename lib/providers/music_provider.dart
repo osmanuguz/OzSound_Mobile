@@ -11,6 +11,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/catalog_tracks.dart';
 import '../models/music_models.dart';
 
 const String _kIMissYouLyrics = '''[00:28.0] I miss you, where are you hiding?
@@ -89,7 +90,20 @@ final List<Track> kInitialTracks = [
     tags: const ['telifsiz', 'indie', 'vokal', 'cc-by'],
     createdAt: '2026-12-16',
   ),
+  ...buildCatalogTracks(),
 ];
+
+Map<String, Map<String, String>> buildInitialArtistProfiles() {
+  return {
+    for (final entry in kCatalogArtistMeta.entries)
+      entry.key: {
+        'bio': entry.value.bio,
+        'avatarDataUrl': entry.value.avatarUrl,
+        'bannerDataUrl': entry.value.bannerUrl,
+        'events': jsonEncode(entry.value.events),
+      },
+  };
+}
 
 final List<Playlist> kInitialPlaylists = [
   const Playlist(
@@ -136,7 +150,7 @@ class MusicProvider extends ChangeNotifier {
   List<String> _recentlyPlayedIds = [];
   List<String> _upNextIds = [];
   Map<String, String> _offlinePaths = {};
-  Map<String, Map<String, String>> _artistProfiles = {};
+  Map<String, Map<String, String>> _artistProfiles = buildInitialArtistProfiles();
   Map<String, String> _myProfile = {
     'displayName': '',
     'bio': 'OzSound üzerinde müzik dinleyen ve paylaşan bağımsız sanatçı.',
@@ -331,12 +345,13 @@ class MusicProvider extends ChangeNotifier {
             .map((k, v) => MapEntry(k.toString(), v.toString()));
       }
       if (map['artistProfiles'] is Map) {
-        _artistProfiles = (map['artistProfiles'] as Map).map((k, v) {
+        final loadedProfiles = (map['artistProfiles'] as Map).map((k, v) {
           final inner = v is Map
               ? v.map((ik, iv) => MapEntry(ik.toString(), iv.toString()))
               : <String, String>{};
           return MapEntry(k.toString(), inner);
         });
+        _artistProfiles = {...buildInitialArtistProfiles(), ...loadedProfiles};
       }
       if (map['myProfile'] is Map) {
         _myProfile = {
@@ -593,7 +608,7 @@ class MusicProvider extends ChangeNotifier {
         createdAt: DateTime.now().toIso8601String().substring(0, 10),
       ),
     ];
-    _artistProfiles = {};
+    _artistProfiles = buildInitialArtistProfiles();
     _myProfile = {};
     _selectedArtist = null;
     _onlyFollowing = false;
