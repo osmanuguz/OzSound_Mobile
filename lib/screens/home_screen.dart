@@ -47,8 +47,25 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _miniPlayerDocked = false;
   bool _featuredExpanded = false;
   bool _repostsExpanded = false;
+  final GlobalKey<NavigatorState> _tabletCenterNavKey = GlobalKey<NavigatorState>();
+  final ValueNotifier<int> _tabNotifier = ValueNotifier<int>(0);
   final _playlistCtrl = TextEditingController();
   final _searchCtrl = TextEditingController();
+
+  void _selectTab(int idx) {
+    _tabletCenterNavKey.currentState?.popUntil((r) => r.isFirst);
+    _tabNotifier.value = idx;
+    if (_tabIndex != idx) setState(() => _tabIndex = idx);
+  }
+
+  void _openPage(Widget page) {
+    final nav = _tabletCenterNavKey.currentState;
+    if (nav != null) {
+      nav.push(MaterialPageRoute<void>(builder: (_) => page));
+    } else {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    }
+  }
 
   String _resolveCommentAuthor(MusicProvider music, CloudSyncService cloud) {
     final profileName = (music.myProfile['displayName'] ?? '').trim();
@@ -1278,7 +1295,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final isTablet = screenWidth >= 780;
     final showRightPanel = screenWidth >= 1020;
 
-    return OzAmbientBackground(
+    return PopScope(
+      canPop: !isTablet,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        final nav = _tabletCenterNavKey.currentState;
+        if (nav != null && nav.canPop()) {
+          nav.pop();
+        }
+      },
+      child: OzAmbientBackground(
       darkMode: dark,
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -1746,17 +1772,58 @@ class _HomeScreenState extends State<HomeScreen> {
                         safeTabIndex,
                       ),
                     Expanded(
-                      child: IndexedStack(
-                        index: safeTabIndex,
-                        children: [
-                          _buildDiscoverTab(music, dark, surface, border, fg, muted, isTablet: isTablet),
-                          _buildLibraryTab(music, dark, surface, border, fg, muted),
-                          _buildQueueTab(music, dark, surface, border, fg, muted),
-                          _buildPlaylistsTab(music, dark, surface, border, fg, muted),
-                          if (!isListener)
-                            _buildStudioTab(music, dark, surface, border, fg, muted),
-                        ],
-                      ),
+                      child: isTablet
+                          ? ClipRect(
+                              child: Navigator(
+                                key: _tabletCenterNavKey,
+                                onGenerateRoute: (_) => MaterialPageRoute<void>(
+                                  builder: (_) => ValueListenableBuilder<int>(
+                                    valueListenable: _tabNotifier,
+                                    builder: (ctx, activeIdx, __) {
+                                      final m = ctx.watch<MusicProvider>();
+                                      final c = ctx.watch<CloudSyncService>();
+                                      final d = m.darkMode;
+                                      final s = d ? const Color(0xFF131316) : Colors.white;
+                                      final b = d
+                                          ? const Color(0xFF242429)
+                                          : const Color(0xFFE5E5E5);
+                                      final f = d
+                                          ? const Color(0xFFF5F5F5)
+                                          : const Color(0xFF171717);
+                                      final mu = d
+                                          ? const Color(0xFF9CA3AF)
+                                          : const Color(0xFF6B6B6B);
+                                      final lis = c.user != null &&
+                                          !c.isAdmin &&
+                                          m.isListenerAccount;
+                                      final idx = (lis && activeIdx >= 4) ? 0 : activeIdx;
+                                      return IndexedStack(
+                                        index: idx,
+                                        children: [
+                                          _buildDiscoverTab(m, d, s, b, f, mu, isTablet: true),
+                                          _buildLibraryTab(m, d, s, b, f, mu),
+                                          _buildQueueTab(m, d, s, b, f, mu),
+                                          _buildPlaylistsTab(m, d, s, b, f, mu),
+                                          if (!lis) _buildStudioTab(m, d, s, b, f, mu),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            )
+                          : IndexedStack(
+                              index: safeTabIndex,
+                              children: [
+                                _buildDiscoverTab(music, dark, surface, border, fg, muted,
+                                    isTablet: false),
+                                _buildLibraryTab(music, dark, surface, border, fg, muted),
+                                _buildQueueTab(music, dark, surface, border, fg, muted),
+                                _buildPlaylistsTab(music, dark, surface, border, fg, muted),
+                                if (!isListener)
+                                  _buildStudioTab(music, dark, surface, border, fg, muted),
+                              ],
+                            ),
                     ),
                     if (showRightPanel)
                       _buildTabletRightPanel(
@@ -1829,6 +1896,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -2267,13 +2335,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 final isCurr = music.activeTrackId == t.id;
                 final cover = decodeDataUrlImage(t.coverImageUrl);
                 return InkWell(
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => TrackDetailScreen(track: t),
-                      ),
-                    );
-                  },
+                  onTap: () => _openPage(TrackDetailScreen(track: t)),
                   borderRadius: BorderRadius.circular(12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -2569,13 +2631,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       final a = topArtists[i];
                       final avatarImg = decodeDataUrlImage(a.avatar);
                       return InkWell(
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => ArtistProfileScreen(artist: a.name),
-                            ),
-                          );
-                        },
+                        onTap: () => _openPage(ArtistProfileScreen(artist: a.name)),
                         borderRadius: BorderRadius.circular(14),
                         child: SizedBox(
                           width: 74,
@@ -3883,7 +3939,7 @@ class _HomeScreenState extends State<HomeScreen> {
               border: Border(right: BorderSide(color: hairline)),
             ),
             child: InkWell(
-              onTap: () => setState(() => _tabIndex = 0),
+              onTap: () => _selectTab(0),
               child: Row(
                 children: [
                   ClipRRect(
@@ -3921,7 +3977,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       controller: _searchCtrl,
                       onChanged: (v) {
                         music.setSearchQuery(v);
-                        if (_tabIndex != 0) setState(() => _tabIndex = 0);
+                        if (_tabIndex != 0) _selectTab(0);
                       },
                       style: TextStyle(fontSize: 12.5, color: fg),
                       decoration: InputDecoration(
@@ -3961,7 +4017,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   InkWell(
                     onTap: () {
                       if (music.onlyFollowing) music.toggleOnlyFollowing();
-                      if (_tabIndex != 0) setState(() => _tabIndex = 0);
+                      _selectTab(0);
                     },
                     borderRadius: BorderRadius.circular(99),
                     child: Container(
@@ -3989,7 +4045,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   InkWell(
                     onTap: () {
                       if (!music.onlyFollowing) music.toggleOnlyFollowing();
-                      if (_tabIndex != 0) setState(() => _tabIndex = 0);
+                      _selectTab(0);
                     },
                     borderRadius: BorderRadius.circular(99),
                     child: Container(
@@ -4057,13 +4113,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 IconButton(
                   tooltip: isEn ? 'Messages' : 'Mesajlar',
                   visualDensity: VisualDensity.compact,
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const DirectMessagesScreen(),
-                      ),
-                    );
-                  },
+                  onPressed: () => _openPage(const DirectMessagesScreen()),
                   icon: Stack(
                     clipBehavior: Clip.none,
                     children: [
@@ -4121,12 +4171,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       final myName = (music.myProfile['displayName']?.trim().isNotEmpty == true)
                           ? music.myProfile['displayName']!.trim()
                           : (cloud.user?.displayName ?? '').trim();
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => myName.isNotEmpty
-                              ? ArtistProfileScreen(artist: myName)
-                              : const UserProfileScreen(),
-                        ),
+                      _openPage(
+                        myName.isNotEmpty
+                            ? ArtistProfileScreen(artist: myName)
+                            : const UserProfileScreen(),
                       );
                     },
                     borderRadius: BorderRadius.circular(99),
@@ -4269,81 +4317,57 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icons.explore_outlined,
             label: isEn ? 'Discover' : 'Keşfet',
             active: safeTabIndex == 0,
-            onTap: () => setState(() => _tabIndex = 0),
+            onTap: () => _selectTab(0),
           ),
           navItem(
             icon: Icons.library_music_outlined,
             label: isEn ? 'My Library' : 'Kitaplığım',
             active: safeTabIndex == 1,
-            onTap: () => setState(() => _tabIndex = 1),
+            onTap: () => _selectTab(1),
           ),
           navItem(
             icon: Icons.queue_music_rounded,
             label: AppStrings.of(music.lang, 'queue'),
             active: safeTabIndex == 2,
-            onTap: () => setState(() => _tabIndex = 2),
+            onTap: () => _selectTab(2),
           ),
           navItem(
             icon: Icons.playlist_play_rounded,
             label: isEn ? 'Playlists' : 'Çalma Listeleri',
             active: safeTabIndex == 3,
-            onTap: () => setState(() => _tabIndex = 3),
+            onTap: () => _selectTab(3),
           ),
           if (!isListener)
             navItem(
               icon: Icons.bar_chart_rounded,
               label: AppStrings.of(music.lang, 'studio'),
               active: safeTabIndex == 4,
-              onTap: () => setState(() => _tabIndex = 4),
+              onTap: () => _selectTab(4),
             ),
           navItem(
             icon: Icons.local_fire_department_outlined,
             label: isEn ? 'Open Mic' : 'Açık Sahne',
             active: false,
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => OpenMicScreen(onJoinChallenge: _openUploadSheet),
-                ),
-              );
-            },
+            onTap: () => _openPage(OpenMicScreen(onJoinChallenge: _openUploadSheet)),
           ),
           if (!isListener)
             navItem(
               icon: Icons.handshake_outlined,
               label: 'Collab',
               active: false,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const CollabBoardScreen(),
-                  ),
-                );
-              },
+              onTap: () => _openPage(const CollabBoardScreen()),
             ),
           navItem(
             icon: Icons.trending_up_rounded,
             label: isEn ? 'Charts' : 'Trendler',
             active: false,
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ChartsScreen(),
-                ),
-              );
-            },
+            onTap: () => _openPage(const ChartsScreen()),
           ),
           navItem(
             icon: Icons.radio_rounded,
             label: isEn ? 'Live Room' : 'Canlı Oda',
             active: false,
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ListeningRoomScreen(),
-                ),
-              );
-            },
+            onTap: () => _openPage(const ListeningRoomScreen()),
           ),
           const SizedBox(height: 12),
           Divider(color: hairline, height: 1),
@@ -4363,7 +4387,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 8),
           for (final pl in music.playlists)
             InkWell(
-              onTap: () => setState(() => _tabIndex = 3),
+              onTap: () => _selectTab(3),
               borderRadius: BorderRadius.circular(8),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -4435,13 +4459,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 18),
             Center(
               child: InkWell(
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => TrackDetailScreen(track: panelTrack),
-                    ),
-                  );
-                },
+                onTap: () => _openPage(TrackDetailScreen(track: panelTrack)),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   width: 176,
@@ -4487,13 +4505,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 3),
             InkWell(
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ArtistProfileScreen(artist: panelTrack.artist),
-                  ),
-                );
-              },
+              onTap: () => _openPage(ArtistProfileScreen(artist: panelTrack.artist)),
               child: Text(
                 panelTrack.artist,
                 maxLines: 1,
@@ -4621,16 +4633,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => ArtistProfileScreen(
-                                artist: panelTrack.artist,
-                                initialTab: 'about',
-                              ),
-                            ),
-                          );
-                        },
+                        onPressed: () => _openPage(
+                          ArtistProfileScreen(
+                            artist: panelTrack.artist,
+                            initialTab: 'about',
+                          ),
+                        ),
                         style: OutlinedButton.styleFrom(
                           backgroundColor: dark ? const Color(0xFF0B0B0D) : Colors.white,
                           side: BorderSide(color: border),
@@ -4988,7 +4996,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 IconButton(
                   tooltip: AppStrings.of(music.lang, 'queue'),
                   visualDensity: VisualDensity.compact,
-                  onPressed: () => setState(() => _tabIndex = 2),
+                  onPressed: () => _selectTab(2),
                   icon: Icon(Icons.queue_music_rounded, size: 19, color: muted),
                 ),
                 IconButton(
