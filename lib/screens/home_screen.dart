@@ -2599,10 +2599,15 @@ class _HomeScreenState extends State<HomeScreen> {
               if (name.isEmpty || seenKeys.contains(k)) continue;
               seenKeys.add(k);
               final cnt = trackCounts[k] ?? 1;
+              final catAvatar = kCatalogArtistMeta[name]?.avatarUrl ??
+                  music.artistProfiles[name]?['avatarDataUrl'] ??
+                  t.coverImageUrl;
+              final isCatVerified = kVerifiedCatalogArtists
+                  .any((a) => a.trim().toLowerCase() == k);
               suggested.add((
                 name: name,
-                avatar: null,
-                verified: cnt >= 10,
+                avatar: catAvatar,
+                verified: isCatVerified || cnt >= 10,
                 tracks: cnt,
               ));
             }
@@ -2905,7 +2910,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
         const SizedBox(height: 12),
-        // Konsept C — Tüm Parçalar Kare Kapak Gridi (eski dalga/QR/Embed satırları kaldırıldı)
+        // Eski tam parça listesi kaldırıldı (parçalar üstteki genişletilebilir Öne Çıkan Parçalar alanından yönetilir)
         if (list.isEmpty)
           OzGlassCard(
             darkMode: dark,
@@ -2918,147 +2923,6 @@ class _HomeScreenState extends State<HomeScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: muted),
             ),
-          )
-        else
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final cols = constraints.maxWidth >= 760
-                  ? 4
-                  : (constraints.maxWidth >= 520 ? 3 : 2);
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: list.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: 0.74,
-                ),
-                itemBuilder: (_, idx) {
-                  final track = list[idx];
-                  final isCurrent = music.activeTrackId == track.id;
-                  final trackCover = decodeDataUrlImage(track.coverImageUrl);
-                  return InkWell(
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => TrackDetailScreen(track: track),
-                        ),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: isCurrent
-                                        ? const Color(0xFFFF5500)
-                                        : (dark
-                                            ? Colors.white.withValues(alpha: 0.10)
-                                            : border),
-                                    width: isCurrent ? 1.5 : 1,
-                                  ),
-                                  gradient: trackCover == null
-                                      ? const LinearGradient(
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                          colors: [Color(0xFFFF5500), Color(0xFF23100A)],
-                                        )
-                                      : null,
-                                  image: trackCover != null
-                                      ? DecorationImage(image: trackCover, fit: BoxFit.cover)
-                                      : null,
-                                ),
-                                alignment: Alignment.center,
-                                child: trackCover == null
-                                    ? Text(
-                                        track.title.length >= 2
-                                            ? track.title.substring(0, 2).toUpperCase()
-                                            : track.title.toUpperCase(),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 28,
-                                          fontWeight: FontWeight.w900,
-                                        ),
-                                      )
-                                    : null,
-                              ),
-                              Positioned(
-                                right: 8,
-                                bottom: 8,
-                                child: InkWell(
-                                  onTap: () => isCurrent
-                                      ? music.togglePlayPause()
-                                      : music.playTrack(track.id),
-                                  borderRadius: BorderRadius.circular(99),
-                                  child: Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFF5500),
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(alpha: 0.45),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Icon(
-                                      isCurrent && music.isPlaying
-                                          ? Icons.pause_rounded
-                                          : Icons.play_arrow_rounded,
-                                      color: Colors.white,
-                                      size: 21,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: isCurrent ? const Color(0xFFFF5500) : fg,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        InkWell(
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => ArtistProfileScreen(artist: track.artist),
-                              ),
-                            );
-                          },
-                          child: Text(
-                            track.artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 11.5, color: muted),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              );
-            },
           ),
       ],
     );

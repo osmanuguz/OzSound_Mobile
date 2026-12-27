@@ -15,6 +15,7 @@ import '../widgets/oz_glass.dart';
 import '../widgets/oz_verified_badge.dart';
 import '../widgets/qr_share_sheet.dart';
 import 'direct_messages_screen.dart';
+import 'now_playing_sheet.dart';
 import 'track_detail_screen.dart';
 
 const Map<String, ({String bio, int baseFollowers})> kArtistProfiles = {
@@ -1461,6 +1462,151 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
       darkMode: dark,
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        bottomNavigationBar: (MediaQuery.of(context).size.width >= 780 || music.activeTrack == null)
+            ? null
+            : SafeArea(
+                top: false,
+                child: Builder(
+                  builder: (_) {
+                    final active = music.activeTrack!;
+                    final totalSec = music.duration.inSeconds > 0
+                        ? music.duration.inSeconds
+                        : active.durationSec;
+                    final progress = totalSec > 0
+                        ? (music.position.inSeconds / totalSec).clamp(0.0, 1.0)
+                        : 0.0;
+                    final activeCover = decodeDataUrlImage(active.coverImageUrl);
+                    return InkWell(
+                      onTap: () {
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute<void>(
+                            fullscreenDialog: true,
+                            builder: (_) => const NowPlayingSheet(),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: dark ? const Color(0xFF0E0E11) : Colors.white,
+                          border: Border(
+                            top: BorderSide(
+                              color: dark
+                                  ? const Color(0xFF1E1E22)
+                                  : const Color(0xFFE5E5E5),
+                            ),
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            LinearProgressIndicator(
+                              value: progress,
+                              minHeight: 2,
+                              backgroundColor: dark
+                                  ? const Color(0xFF1E1E22)
+                                  : const Color(0xFFE5E5E5),
+                              valueColor: const AlwaysStoppedAnimation<Color>(accent),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: border),
+                                      color: const Color(0xFF131316),
+                                      image: activeCover != null
+                                          ? DecorationImage(
+                                              image: activeCover,
+                                              fit: BoxFit.cover,
+                                            )
+                                          : null,
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: activeCover == null
+                                        ? Text(
+                                            active.title.isNotEmpty
+                                                ? active.title[0].toUpperCase()
+                                                : 'O',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          )
+                                        : null,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          active.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: fg,
+                                          ),
+                                        ),
+                                        Text(
+                                          active.artist,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontSize: 11, color: muted),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    padding: EdgeInsets.zero,
+                                    constraints:
+                                        const BoxConstraints(minWidth: 32, minHeight: 32),
+                                    onPressed: music.playPrev,
+                                    icon: Icon(Icons.skip_previous_rounded,
+                                        size: 22, color: fg),
+                                  ),
+                                  InkWell(
+                                    onTap: music.togglePlayPause,
+                                    borderRadius: BorderRadius.circular(99),
+                                    child: Container(
+                                      width: 34,
+                                      height: 34,
+                                      decoration: const BoxDecoration(
+                                        color: accent,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        music.isPlaying
+                                            ? Icons.pause_rounded
+                                            : Icons.play_arrow_rounded,
+                                        size: 20,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    padding: EdgeInsets.zero,
+                                    constraints:
+                                        const BoxConstraints(minWidth: 32, minHeight: 32),
+                                    onPressed: music.playNext,
+                                    icon: Icon(Icons.skip_next_rounded,
+                                        size: 22, color: fg),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
         body: CustomScrollView(
           slivers: [
             // SEÇENEK 3 — TAM GENİŞLİK SİNEMATİK BANNER HERO
