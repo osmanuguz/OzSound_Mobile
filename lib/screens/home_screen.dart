@@ -45,6 +45,8 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _expandedToolsTrackId;
   String _expandedToolsSubTab = 'lyrics';
   bool _miniPlayerDocked = false;
+  bool _featuredExpanded = false;
+  bool _repostsExpanded = false;
   final _playlistCtrl = TextEditingController();
   final _searchCtrl = TextEditingController();
 
@@ -2195,7 +2197,30 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const Spacer(),
-              if (isTablet)
+              if (isTablet) ...[
+                if (music.searchQuery.trim().isEmpty && list.length > 8) ...[
+                  InkWell(
+                    onTap: () => setState(() => _featuredExpanded = !_featuredExpanded),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: surface,
+                        border: Border.all(color: border),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        _featuredExpanded
+                            ? (music.lang == 'en' ? 'Show Less' : 'Daha Az Göster')
+                            : (music.lang == 'en'
+                                ? 'Show All (${list.length})'
+                                : 'Tümünü Gör (${list.length})'),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
@@ -2220,6 +2245,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 12),
@@ -2227,7 +2253,9 @@ class _HomeScreenState extends State<HomeScreen> {
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: list.take(16).length,
+              itemCount: (music.searchQuery.trim().isNotEmpty || _featuredExpanded)
+                  ? list.length
+                  : (list.length > 8 ? 8 : list.length),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 4,
                 crossAxisSpacing: 16,
@@ -2517,7 +2545,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ));
             }
             if (suggested.isEmpty) return const SizedBox.shrink();
-            final topArtists = suggested.take(10).toList();
+            final topArtists = suggested;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -4367,10 +4395,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final panelTrack = music.activeTrack ?? (music.tracks.isNotEmpty ? music.tracks.first : null);
     final cover = panelTrack != null ? decodeDataUrlImage(panelTrack.coverImageUrl) : null;
     final trackMap = {for (final t in music.tracks) t.id: t};
-    final recentReposts = cloud.communityReposts
+    final allRecentReposts = cloud.communityReposts
         .where((r) => trackMap.containsKey((r['trackId'] ?? '').toString()))
-        .take(3)
         .toList();
+    final recentReposts =
+        _repostsExpanded ? allRecentReposts : allRecentReposts.take(3).toList();
 
     return Container(
       width: 286,
@@ -4625,13 +4654,30 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
           ],
-          if (recentReposts.isNotEmpty) ...[
+          if (allRecentReposts.isNotEmpty) ...[
             const SizedBox(height: 20),
             Divider(color: hairline, height: 1),
             const SizedBox(height: 16),
-            Text(
-              isEn ? 'Recent Reposts' : 'Tekrar Paylaşılanlar',
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: fg),
+            Row(
+              children: [
+                Text(
+                  isEn ? 'Recent Reposts' : 'Tekrar Paylaşılanlar',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: fg),
+                ),
+                const Spacer(),
+                if (allRecentReposts.length > 3)
+                  InkWell(
+                    onTap: () => setState(() => _repostsExpanded = !_repostsExpanded),
+                    child: Text(
+                      _repostsExpanded
+                          ? (isEn ? 'Less' : 'Daralt')
+                          : (isEn
+                              ? 'All (${allRecentReposts.length})'
+                              : 'Tümü (${allRecentReposts.length})'),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: muted),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 12),
             for (final r in recentReposts) ...[

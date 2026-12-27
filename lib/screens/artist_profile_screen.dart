@@ -814,6 +814,90 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
                   ),
                 );
               }),
+            if (albums.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text(
+                '${isEn ? 'Albums' : 'Albümler'} (${albums.length})',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: fg),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 182,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: albums.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (_, idx) {
+                    final entry = albums.entries.elementAt(idx);
+                    final albName = entry.key;
+                    final albTracks = entry.value;
+                    final albCover = decodeDataUrlImage(albTracks.first.coverImageUrl);
+                    return InkWell(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => TrackDetailScreen(track: albTracks.first),
+                        ),
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: 132,
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: dark ? const Color(0xFF131316) : Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 116,
+                              height: 116,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: border),
+                                color: dark ? const Color(0xFF0B0B0D) : const Color(0xFFF3F4F6),
+                                image: albCover != null
+                                    ? DecorationImage(image: albCover, fit: BoxFit.cover)
+                                    : null,
+                              ),
+                              alignment: Alignment.center,
+                              child: albCover == null
+                                  ? Text(
+                                      albName.length >= 2
+                                          ? albName.substring(0, 2).toUpperCase()
+                                          : albName.toUpperCase(),
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w900,
+                                        color: fg,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(height: 7),
+                            Text(
+                              albName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: fg,
+                              ),
+                            ),
+                            Text(
+                              '${albTracks.length} ${isEn ? 'tracks' : 'parça'}',
+                              style: TextStyle(fontSize: 10.5, color: muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ] else if (effectiveTab == 'playlists') ...[
             if (profilePlaylists.isEmpty)
               OzGlassCard(
