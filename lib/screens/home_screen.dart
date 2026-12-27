@@ -10,6 +10,7 @@ import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../utils/timed_lyrics.dart';
+import '../widgets/apple_lyrics_line.dart';
 import '../widgets/auth_sheet.dart';
 import '../widgets/oz_glass.dart';
 import '../widgets/oz_verified_badge.dart';
@@ -4939,47 +4940,87 @@ class _TabletLiveLyricsPanelState extends State<_TabletLiveLyricsPanel> {
 
     final activeIdx =
         widget.isCurrent ? getActiveLyricIndex(_lines, widget.currentSec) : -1;
+    final activeColor = widget.dark ? Colors.white : const Color(0xFF171717);
 
-    return SizedBox(
-      height: 210,
-      child: SingleChildScrollView(
-        controller: _scrollCtrl,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: List.generate(_lines.length, (idx) {
-            final line = _lines[idx];
-            final isActive = idx == activeIdx;
-            final isPast = activeIdx >= 0 && idx < activeIdx;
-            return InkWell(
-              key: _keys[idx],
-              onTap: () => widget.onSeekSec(line.timeSec),
-              borderRadius: BorderRadius.circular(6),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
-                child: AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 180),
-                  style: TextStyle(
-                    fontSize: line.isInterlude ? 13 : (isActive ? 14 : 13),
-                    letterSpacing: line.isInterlude ? 3.5 : 0,
-                    height: 1.45,
-                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
-                    color: line.isInterlude
-                        ? (isActive
-                            ? const Color(0xFFFF5500)
-                            : widget.muted.withValues(alpha: 0.45))
-                        : isActive
-                            ? (widget.dark ? Colors.white : const Color(0xFF171717))
-                            : isPast
-                                ? widget.muted.withValues(alpha: 0.52)
-                                : widget.muted.withValues(alpha: 0.80),
-                  ),
-                  child: Text(line.text),
-                ),
-              ),
-            );
-          }),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(
+            widget.isEn ? 'SYNCED LYRICS' : 'ZAMANLI ŞARKI SÖZLERİ',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.0,
+              color: widget.muted,
+            ),
+          ),
         ),
-      ),
+        SizedBox(
+          height: 230,
+          child: SingleChildScrollView(
+            controller: _scrollCtrl,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: List.generate(_lines.length, (idx) {
+                final line = _lines[idx];
+                if (!line.isInterlude && line.text.trim().isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                final isActive = idx == activeIdx;
+                final isPast = activeIdx >= 0 && idx < activeIdx;
+                final dur = (line.endSec - line.timeSec).clamp(0.4, 9999.0);
+                final lineProgress = isActive
+                    ? ((widget.currentSec - line.timeSec) / dur).clamp(0.0, 1.0)
+                    : (isPast ? 1.0 : 0.0);
+
+                if (line.isInterlude) {
+                  return InkWell(
+                    key: _keys[idx],
+                    onTap: () => widget.onSeekSec(line.timeSec),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+                      child: InterludeDots(
+                        isActive: isActive,
+                        progress: lineProgress,
+                        color: activeColor,
+                        dotSize: 8.5,
+                      ),
+                    ),
+                  );
+                }
+
+                return InkWell(
+                  key: _keys[idx],
+                  onTap: () => widget.onSeekSec(line.timeSec),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                    child: isActive
+                        ? AppleLyricText(
+                            text: line.text,
+                            progress: lineProgress,
+                            color: activeColor,
+                            fontSize: 15.5,
+                          )
+                        : Text(
+                            line.text,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              height: 1.38,
+                              color: activeColor.withValues(alpha: isPast ? 0.35 : 0.42),
+                            ),
+                          ),
+                  ),
+                );
+              }),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
