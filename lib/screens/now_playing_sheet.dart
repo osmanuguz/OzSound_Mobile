@@ -532,6 +532,38 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                         ),
                       );
                       break;
+                    case 'speed':
+                      const rates = [0.85, 1.0, 1.25];
+                      final currIdx = rates.indexWhere(
+                        (r) => (music.playbackRate - r).abs() < 0.01,
+                      );
+                      music.setPlaybackRate(rates[(currIdx + 1) % rates.length]);
+                      break;
+                    case 'sleep':
+                      const mins = [null, 15, 30, 60];
+                      final sIdx = mins.indexOf(music.sleepMinutesLeft);
+                      music.setSleepTimer(mins[(sIdx + 1) % mins.length]);
+                      break;
+                    case 'loop':
+                      if (music.loopASec == null) {
+                        music.setLoopA();
+                      } else if (music.loopBSec == null) {
+                        music.setLoopB();
+                      } else {
+                        music.clearLoop();
+                      }
+                      break;
+                    case 'copy_ts_link':
+                      final url =
+                          'https://ozsound.com/?track=${Uri.encodeComponent(track.id)}&t=$currentSec';
+                      Clipboard.setData(ClipboardData(text: url));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('${formatTime(currentSec)} anından link kopyalandı'),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                      break;
                   }
                 },
                 itemBuilder: (_) => [
@@ -628,6 +660,123 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                         Text(
                           music.lang == 'en' ? 'Share Story' : 'Story Paylaş',
                           style: TextStyle(fontSize: 13, color: fg),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(
+                    value: 'speed',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.speed_rounded,
+                          size: 17,
+                          color: (music.playbackRate - 1.0).abs() >= 0.01 ? accent : muted,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            music.lang == 'en' ? 'Playback Speed' : 'Çalma Hızı',
+                            style: TextStyle(fontSize: 13, color: fg),
+                          ),
+                        ),
+                        Text(
+                          music.playbackRate == 1.0 ? '1x' : '${music.playbackRate}x',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: (music.playbackRate - 1.0).abs() >= 0.01 ? accent : muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'sleep',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.timer_outlined,
+                          size: 17,
+                          color: music.sleepMinutesLeft != null ? accent : muted,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            music.lang == 'en' ? 'Sleep Timer' : 'Uyku Zamanlayıcı',
+                            style: TextStyle(fontSize: 13, color: fg),
+                          ),
+                        ),
+                        Text(
+                          music.sleepMinutesLeft != null
+                              ? '${music.sleepMinutesLeft} ${music.lang == 'en' ? 'm' : 'dk'}'
+                              : (music.lang == 'en' ? 'Off' : 'Kapalı'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: music.sleepMinutesLeft != null ? accent : muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'loop',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.repeat_rounded,
+                          size: 17,
+                          color: music.loopASec != null ? accent : muted,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            music.loopASec == null
+                                ? (music.lang == 'en' ? 'Set A-B Loop (A)' : 'A-B Tekrar (A Seç)')
+                                : music.loopBSec == null
+                                    ? (music.lang == 'en' ? 'Set B Point' : 'B Noktasını Seç')
+                                    : (music.lang == 'en' ? 'Clear A-B Loop' : 'A-B Tekrarı Kapat'),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: music.loopASec != null ? accent : fg,
+                            ),
+                          ),
+                        ),
+                        if (music.loopASec != null)
+                          Text(
+                            music.loopBSec != null
+                                ? '${formatTime(music.loopASec!)}-${formatTime(music.loopBSec!)}'
+                                : 'A ${formatTime(music.loopASec!)}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: accent,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'copy_ts_link',
+                    child: Row(
+                      children: [
+                        Icon(Icons.link_rounded, size: 17, color: muted),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            music.lang == 'en' ? 'Copy Link at Time' : 'Bu Saniyeden Link',
+                            style: TextStyle(fontSize: 13, color: fg),
+                          ),
+                        ),
+                        Text(
+                          formatTime(currentSec),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: muted,
+                          ),
                         ),
                       ],
                     ),
@@ -816,236 +965,6 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
           ),
 
           const SizedBox(height: 12),
-
-          // Web tasarımı: Çalma Hızı, Uyku Zamanlayıcı, A-B Tekrar ve Paylaş tek cam şeritte
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              // Hız (tek tıkla 0.85x -> 1x -> 1.25x döngüsü)
-              InkWell(
-                onTap: () {
-                  const rates = [0.85, 1.0, 1.25];
-                  final currIdx = rates.indexWhere((r) => (music.playbackRate - r).abs() < 0.01);
-                  final nextRate = rates[(currIdx + 1) % rates.length];
-                  music.setPlaybackRate(nextRate);
-                },
-                borderRadius: BorderRadius.circular(99),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: (music.playbackRate - 1.0).abs() >= 0.01
-                        ? accent.withValues(alpha: 0.16)
-                        : pillBg,
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(
-                      color: (music.playbackRate - 1.0).abs() >= 0.01
-                          ? accent.withValues(alpha: 0.55)
-                          : border,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.speed_rounded,
-                        size: 13,
-                        color: (music.playbackRate - 1.0).abs() >= 0.01 ? accent : muted,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        music.playbackRate == 1.0 ? '1x' : '${music.playbackRate}x',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: (music.playbackRate - 1.0).abs() >= 0.01 ? accent : fg,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // Uyku Zamanlayıcısı cam hapı
-              PopupMenuButton<int?>(
-                onSelected: (val) => music.setSleepTimer(val == 0 ? null : val),
-                color: dark ? const Color(0xFF131316) : Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: border),
-                ),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 0,
-                    child: Text(music.lang == 'en' ? 'Off' : 'Kapalı'),
-                  ),
-                  PopupMenuItem(
-                    value: 15,
-                    child: Text(music.lang == 'en' ? '15 min' : '15 dakika'),
-                  ),
-                  PopupMenuItem(
-                    value: 30,
-                    child: Text(music.lang == 'en' ? '30 min' : '30 dakika'),
-                  ),
-                  PopupMenuItem(
-                    value: 60,
-                    child: Text(music.lang == 'en' ? '60 min' : '60 dakika'),
-                  ),
-                ],
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: music.sleepMinutesLeft != null
-                        ? accent.withValues(alpha: 0.16)
-                        : pillBg,
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(
-                      color: music.sleepMinutesLeft != null
-                          ? accent.withValues(alpha: 0.55)
-                          : border,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.timer_outlined,
-                        size: 13,
-                        color: music.sleepMinutesLeft != null ? accent : muted,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        music.sleepMinutesLeft != null
-                            ? '${music.sleepMinutesLeft} ${music.lang == 'en' ? 'min' : 'dk'}'
-                            : (music.lang == 'en' ? 'Sleep' : 'Uyku'),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: music.sleepMinutesLeft != null ? accent : fg,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // A Noktası
-              InkWell(
-                onTap: music.setLoopA,
-                borderRadius: BorderRadius.circular(99),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: music.loopASec != null ? accent.withValues(alpha: 0.16) : pillBg,
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(
-                      color: music.loopASec != null ? accent.withValues(alpha: 0.55) : border,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.repeat_rounded,
-                        size: 13,
-                        color: music.loopASec != null ? accent : muted,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        music.loopASec != null
-                            ? 'A: ${formatTime(music.loopASec!)}'
-                            : 'A',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: music.loopASec != null ? accent : fg,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // B Noktası (A seçiliyse)
-              if (music.loopASec != null)
-                InkWell(
-                  onTap: music.setLoopB,
-                  borderRadius: BorderRadius.circular(99),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: music.loopBSec != null ? accent : pillBg,
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(
-                        color: music.loopBSec != null ? accent : border,
-                      ),
-                    ),
-                    child: Text(
-                      music.loopBSec != null
-                          ? 'B: ${formatTime(music.loopBSec!)}'
-                          : 'B',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: music.loopBSec != null ? Colors.white : fg,
-                      ),
-                    ),
-                  ),
-                ),
-              if (music.loopASec != null || music.loopBSec != null)
-                InkWell(
-                  onTap: music.clearLoop,
-                  borderRadius: BorderRadius.circular(99),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: pillBg,
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(color: border),
-                    ),
-                    child: Icon(Icons.close_rounded, size: 13, color: muted),
-                  ),
-                ),
-              // Anlık saniyeden link paylaş
-              InkWell(
-                onTap: () {
-                  final url =
-                      'https://ozsound.com/?track=${Uri.encodeComponent(track.id)}&t=$currentSec';
-                  Clipboard.setData(ClipboardData(text: url));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('${formatTime(currentSec)} anından link kopyalandı'),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                },
-                borderRadius: BorderRadius.circular(99),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: pillBg,
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(color: border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.link_rounded, size: 13, color: muted),
-                      const SizedBox(width: 4),
-                      Text(
-                        formatTime(currentSec),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: fg,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 14),
 
           Builder(
             builder: (_) {
