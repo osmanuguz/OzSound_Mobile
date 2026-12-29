@@ -434,6 +434,54 @@ class _TrackDetailScreenState extends State<TrackDetailScreen> {
                                     ),
                                   ),
                                   Text(c.text, style: TextStyle(fontSize: 12.5, color: fg)),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      InkWell(
+                                        onTap: () => music.toggleCommentLike(track.id, c.id),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              c.likedByMe
+                                                  ? Icons.favorite_rounded
+                                                  : Icons.favorite_border_rounded,
+                                              size: 13,
+                                              color: c.likedByMe ? accent : muted,
+                                            ),
+                                            const SizedBox(width: 3),
+                                            Text(
+                                              '${c.likes}',
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: c.likedByMe
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w500,
+                                                color: c.likedByMe ? accent : muted,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 14),
+                                      InkWell(
+                                        onTap: () {
+                                          _commentCtrl.text = '@${c.author} ';
+                                          _commentCtrl.selection = TextSelection.fromPosition(
+                                            TextPosition(offset: _commentCtrl.text.length),
+                                          );
+                                        },
+                                        child: Text(
+                                          isEn ? 'Reply' : 'Yanıtla',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: muted,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ],
                               ),
                             ),

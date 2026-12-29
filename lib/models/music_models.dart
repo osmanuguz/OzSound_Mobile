@@ -76,6 +76,8 @@ class TrackComment {
     required this.text,
     this.timestampSec = 0,
     required this.createdAt,
+    this.likes = 0,
+    this.likedByMe = false,
   });
 
   final String id;
@@ -83,6 +85,22 @@ class TrackComment {
   final String text;
   final int timestampSec;
   final String createdAt;
+  final int likes;
+  final bool likedByMe;
+
+  TrackComment copyWith({
+    int? likes,
+    bool? likedByMe,
+  }) =>
+      TrackComment(
+        id: id,
+        author: author,
+        text: text,
+        timestampSec: timestampSec,
+        createdAt: createdAt,
+        likes: likes ?? this.likes,
+        likedByMe: likedByMe ?? this.likedByMe,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -90,6 +108,8 @@ class TrackComment {
         'text': text,
         'timestampSec': timestampSec,
         'createdAt': createdAt,
+        'likes': likes,
+        'likedByMe': likedByMe,
       };
 
   factory TrackComment.fromJson(Map<String, dynamic> json) => TrackComment(
@@ -98,6 +118,8 @@ class TrackComment {
         text: json['text']?.toString() ?? '',
         timestampSec: (json['timestampSec'] as num?)?.toInt() ?? 0,
         createdAt: json['createdAt']?.toString() ?? 'Az önce',
+        likes: (json['likes'] as num?)?.toInt() ?? 0,
+        likedByMe: json['likedByMe'] == true,
       );
 }
 

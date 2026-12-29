@@ -1070,6 +1070,23 @@ class MusicProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void toggleCommentLike(String trackId, String commentId) {
+    _tracks = _tracks.map((t) {
+      if (t.id != trackId) return t;
+      return t.copyWith(
+        comments: t.comments.map((c) {
+          if (c.id != commentId) return c;
+          final liked = !c.likedByMe;
+          return c.copyWith(
+            likedByMe: liked,
+            likes: max(0, c.likes + (liked ? 1 : -1)),
+          );
+        }).toList(),
+      );
+    }).toList();
+    notifyListeners();
+  }
+
   void addReaction(String trackId, String emoji, int timestampSec) {
     _tracks = _tracks.map((t) {
       if (t.id != trackId) return t;
@@ -1144,6 +1161,25 @@ class MusicProvider extends ChangeNotifier {
         id: 'pl-${DateTime.now().millisecondsSinceEpoch}',
         name: trimmed,
         trackIds: const [],
+        createdAt: DateTime.now().toIso8601String().substring(0, 10),
+      ),
+      ..._playlists,
+    ];
+    _saveLocalState();
+    notifyListeners();
+  }
+
+  void importCollaborativePlaylist(String name, List<String> trackIds) {
+    final trimmed = name.trim().isEmpty ? 'Ortak Liste' : name.trim();
+    final validIds = trackIds
+        .where((id) => _tracks.any((t) => t.id == id))
+        .toSet()
+        .toList();
+    _playlists = [
+      Playlist(
+        id: 'pl-collab-${DateTime.now().millisecondsSinceEpoch}',
+        name: '$trimmed (Ortak)',
+        trackIds: validIds,
         createdAt: DateTime.now().toIso8601String().substring(0, 10),
       ),
       ..._playlists,
