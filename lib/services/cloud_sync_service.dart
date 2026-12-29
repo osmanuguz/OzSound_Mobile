@@ -1035,12 +1035,13 @@ class CloudSyncService extends ChangeNotifier {
         final file = File(track.filePath!);
         if (file.existsSync()) {
           final bytes = await file.readAsBytes();
-          if (bytes.isNotEmpty && bytes.length <= 12 * 1024 * 1024) {
+          if (bytes.isNotEmpty && bytes.length <= 18 * 1024 * 1024) {
             final b64 = base64Encode(bytes);
             const chunkSize = 500000;
             chunkCount = (b64.length / chunkSize).ceil();
             final trackDoc =
                 FirebaseFirestore.instance.collection('community_tracks').doc(track.id);
+            final mime = track.tags.contains('reel-video') ? 'video/mp4' : 'audio/mpeg';
             for (var i = 0; i < chunkCount; i++) {
               final start = i * chunkSize;
               final end = (start + chunkSize > b64.length) ? b64.length : start + chunkSize;
@@ -1050,7 +1051,7 @@ class CloudSyncService extends ChangeNotifier {
                   .set({
                 'index': i,
                 'data': b64.substring(start, end),
-                'mime': 'audio/mpeg',
+                'mime': mime,
                 'uid': _user!.uid,
               });
             }
@@ -1132,6 +1133,43 @@ class CloudSyncService extends ChangeNotifier {
       return cacheFile.path;
     } catch (e) {
       debugPrint('Bulut ses indirme hatası: $e');
+      return null;
+    }
+  }
+
+  Future<String?> fetchCommunityVideoFile(String trackId) async {
+    if (!_firebaseAvailable) return null;
+    try {
+      final dir = await getTemporaryDirectory();
+      final cacheFile = File('${dir.path}${Platform.pathSeparator}cloud_video_$trackId.mp4');
+      if (cacheFile.existsSync() && cacheFile.lengthSync() > 0) {
+        return cacheFile.path;
+      }
+
+      final snap = await FirebaseFirestore.instance
+          .collection('community_tracks')
+          .doc(trackId)
+          .collection('audio_chunks')
+          .get();
+      if (snap.docs.isEmpty) return null;
+
+      final parts = snap.docs.map((d) {
+        final data = d.data();
+        return (
+          index: (data['index'] as num?)?.toInt() ?? 0,
+          chunk: data['data']?.toString() ?? '',
+        );
+      }).toList()
+        ..sort((a, b) => a.index.compareTo(b.index));
+
+      final fullB64 = parts.map((p) => p.chunk).join();
+      if (fullB64.isEmpty) return null;
+
+      final bytes = base64Decode(fullB64);
+      await cacheFile.writeAsBytes(bytes, flush: true);
+      return cacheFile.path;
+    } catch (e) {
+      debugPrint('Bulut video indirme hatası: $e');
       return null;
     }
   }
