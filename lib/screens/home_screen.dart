@@ -13,6 +13,7 @@ import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../utils/timed_lyrics.dart';
+import '../widgets/add_to_playlist_sheet.dart';
 import '../widgets/apple_lyrics_line.dart';
 import '../widgets/auth_sheet.dart';
 import '../widgets/oz_glass.dart';
@@ -2662,6 +2663,30 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             Positioned(
                               right: 8,
+                              top: 8,
+                              child: InkWell(
+                                onTap: () => showAddToPlaylistSheet(context, t),
+                                borderRadius: BorderRadius.circular(99),
+                                child: Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.65),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.16),
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.playlist_add_rounded,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              right: 8,
                               bottom: 8,
                               child: InkWell(
                                 onTap: () => isCurr
@@ -2775,6 +2800,30 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                     )
                                   : null,
+                            ),
+                            Positioned(
+                              right: 8,
+                              top: 8,
+                              child: InkWell(
+                                onTap: () => showAddToPlaylistSheet(context, t),
+                                borderRadius: BorderRadius.circular(99),
+                                child: Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.65),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.16),
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.playlist_add_rounded,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
                             ),
                             Positioned(
                               right: 8,

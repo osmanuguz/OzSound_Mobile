@@ -9,6 +9,7 @@ import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../utils/timed_lyrics.dart';
+import '../widgets/add_to_playlist_sheet.dart';
 import '../widgets/apple_lyrics_line.dart';
 import '../widgets/audio_spectrum.dart';
 import '../widgets/oz_glass.dart';
@@ -509,6 +510,9 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                 ),
                 onSelected: (value) {
                   switch (value) {
+                    case 'add_to_playlist':
+                      showAddToPlaylistSheet(context, track);
+                      break;
                     case 'karaoke':
                       setState(() => _karaokeMode = !_karaokeMode);
                       break;
@@ -567,6 +571,32 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                   }
                 },
                 itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'add_to_playlist',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.playlist_add_rounded,
+                          size: 17,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            music.lang == 'en'
+                                ? 'Add to Playlist'
+                                : 'Çalma Listesine Ekle',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: fg,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuDivider(),
                   PopupMenuItem(
                     value: 'karaoke',
                     child: Row(

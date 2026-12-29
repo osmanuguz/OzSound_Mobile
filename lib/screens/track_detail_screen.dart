@@ -8,6 +8,7 @@ import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
 import '../widgets/auth_sheet.dart';
+import '../widgets/add_to_playlist_sheet.dart';
 import '../widgets/oz_glass.dart';
 import '../widgets/qr_share_sheet.dart';
 import 'artist_profile_screen.dart';
@@ -882,6 +883,13 @@ class _TrackDetailScreenState extends State<TrackDetailScreen> {
                                       : 'Tekrar Paylaş (${trackReposts.length})',
                                   onPressed: () => _openRepostDialog(track),
                                   icon: Icon(Icons.repeat_rounded, color: fg),
+                                ),
+                                IconButton(
+                                  tooltip: isEn
+                                      ? 'Add to Playlist'
+                                      : 'Çalma Listesine Ekle',
+                                  onPressed: () => showAddToPlaylistSheet(context, track),
+                                  icon: Icon(Icons.playlist_add_rounded, color: fg),
                                 ),
                                 IconButton(
                                   tooltip: isOffline ? 'İndirildi' : 'Çevrimdışı İndir',
