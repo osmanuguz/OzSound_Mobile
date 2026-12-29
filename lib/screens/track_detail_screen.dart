@@ -773,6 +773,51 @@ class _TrackDetailScreenState extends State<TrackDetailScreen> {
                                     color: music.shuffle ? accent : muted,
                                   ),
                                 ),
+                                if (relatedTracks.length > 1) ...[
+                                  OutlinedButton.icon(
+                                    onPressed: () {
+                                      music.clearUpNext();
+                                      for (final tr in relatedTracks.skip(1).toList().reversed) {
+                                        music.addToUpNext(tr.id);
+                                      }
+                                      music.playTrack(relatedTracks.first.id);
+                                    },
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: dark ? const Color(0xFF131316) : Colors.white,
+                                      side: BorderSide(color: border),
+                                      shape: const StadiumBorder(),
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    ),
+                                    icon: const Icon(Icons.play_arrow_rounded, size: 16, color: accent),
+                                    label: Text(
+                                      isEn
+                                          ? 'Play Album (${relatedTracks.length})'
+                                          : 'Albümü Oynat (${relatedTracks.length})',
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+                                    ),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: () {
+                                      final shuf = List<Track>.from(relatedTracks)..shuffle();
+                                      music.clearUpNext();
+                                      for (final tr in shuf.skip(1).toList().reversed) {
+                                        music.addToUpNext(tr.id);
+                                      }
+                                      music.playTrack(shuf.first.id);
+                                    },
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: dark ? const Color(0xFF131316) : Colors.white,
+                                      side: BorderSide(color: border),
+                                      shape: const StadiumBorder(),
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    ),
+                                    icon: const Icon(Icons.shuffle_rounded, size: 15, color: accent),
+                                    label: Text(
+                                      isEn ? 'Shuffle Album' : 'Albümü Karıştır',
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+                                    ),
+                                  ),
+                                ],
                                 IconButton(
                                   tooltip: isEn ? 'Like' : 'Beğen',
                                   onPressed: () => music.toggleLike(track.id),

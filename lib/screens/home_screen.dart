@@ -2251,6 +2251,173 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
         const SizedBox(height: 14),
+        // Referans M1/2A: Tür / Ruh Hali Keşif Şeridi + Sana Özel Günlük Mix
+        if (music.searchQuery.trim().isEmpty && music.selectedArtist == null) ...[
+          SizedBox(
+            height: 34,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final g in const [
+                  'Tümü',
+                  'Akustik',
+                  'Anadolu Rock',
+                  'Rap / Hip-Hop',
+                  'Lo-Fi / Beat',
+                  'Elektronik / EDM',
+                  'Pop',
+                  'Klasik',
+                  'Indie / Alternatif',
+                  'Türk Halk Müziği',
+                  'Enstrümantal',
+                ]) ...[
+                  InkWell(
+                    onTap: () => music.setSelectedGenre(g),
+                    borderRadius: BorderRadius.circular(99),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: music.selectedGenre == g
+                            ? (dark ? Colors.white : const Color(0xFF171717))
+                            : surface,
+                        borderRadius: BorderRadius.circular(99),
+                        border: music.selectedGenre == g ? null : Border.all(color: border),
+                      ),
+                      child: Text(
+                        g,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: music.selectedGenre == g
+                              ? (dark ? const Color(0xFF0B0B0D) : Colors.white)
+                              : fg,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (music.tracks.length >= 4)
+            Builder(
+              builder: (_) {
+                final dayKey = DateTime.now().toIso8601String().substring(0, 10);
+                final likedGenres = music.likedTracks.map((t) => t.genre).toSet();
+                final scored = music.tracks.map((tr) {
+                  var h = 0;
+                  final s = '$dayKey-${tr.id}';
+                  for (var i = 0; i < s.length; i++) {
+                    h = (h * 31 + s.codeUnitAt(i)) % 10000;
+                  }
+                  return (tr: tr, score: h + (likedGenres.contains(tr.genre) ? 4000 : 0));
+                }).toList()
+                  ..sort((a, b) => b.score.compareTo(a.score));
+                final mix = scored.take(10).map((e) => e.tr).toList();
+                final mixCover = decodeDataUrlImage(mix.first.coverImageUrl);
+                return Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: border),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: border),
+                          color: const Color(0xFF0B0B0D),
+                          image: mixCover != null
+                              ? DecorationImage(image: mixCover, fit: BoxFit.cover)
+                              : null,
+                        ),
+                        alignment: Alignment.center,
+                        child: mixCover == null
+                            ? const Text(
+                                'DM',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              music.lang == 'en'
+                                  ? 'DAILY MIX · MADE FOR YOU'
+                                  : 'GÜNLÜK MİX · SANA ÖZEL',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                                color: Color(0xFFFF5500),
+                              ),
+                            ),
+                            Text(
+                              music.lang == 'en'
+                                  ? "Today's 10-Track Mix"
+                                  : 'Günün 10 Parçalık Seçkisi',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: fg,
+                              ),
+                            ),
+                            Text(
+                              mix.take(3).map((e) => e.artist).join(', '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      InkWell(
+                        onTap: () {
+                          music.clearUpNext();
+                          for (final tr in mix.skip(1).toList().reversed) {
+                            music.addToUpNext(tr.id);
+                          }
+                          music.playTrack(mix.first.id);
+                        },
+                        borderRadius: BorderRadius.circular(99),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF5500),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            music.lang == 'en' ? 'Play' : 'Oynat',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          const SizedBox(height: 14),
+        ],
         // Web 2A: Tablette 4 sütunlu kare kapak ızgarası | Telefonda yatay kare vitrin
         if (list.isNotEmpty) ...[
           Row(
