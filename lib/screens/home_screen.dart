@@ -29,6 +29,7 @@ import 'edit_track_sheet.dart';
 import 'listening_room_screen.dart';
 import 'now_playing_sheet.dart';
 import 'open_mic_screen.dart';
+import 'reels_screen.dart';
 import 'story_share_sheet.dart';
 import 'track_detail_screen.dart';
 import 'upload_track_sheet.dart';
@@ -1599,6 +1600,25 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       const SizedBox(width: 4),
+                      // 1-tık Nakarat Reels butonu
+                      IconButton(
+                        tooltip: 'Reels',
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const ReelsScreen(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.video_library_rounded,
+                          size: 20,
+                          color: Color(0xFFFF5500),
+                        ),
+                        padding: const EdgeInsets.all(6),
+                        constraints: const BoxConstraints(),
+                      ),
+                      const SizedBox(width: 2),
                       // Web'deki gibi Açılır Menü (☰)
                       PopupMenuButton<String>(
                         tooltip: music.lang == 'en' ? 'Menu' : 'Menü',
@@ -1613,6 +1633,13 @@ class _HomeScreenState extends State<HomeScreen> {
                               Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) => const UserProfileScreen(),
+                                ),
+                              );
+                              break;
+                            case 'reels':
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const ReelsScreen(),
                                 ),
                               );
                               break;
@@ -1675,6 +1702,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ],
                               ),
                             ),
+                          PopupMenuItem(
+                            value: 'reels',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.video_library_rounded,
+                                    size: 18, color: Color(0xFFFF5500)),
+                                const SizedBox(width: 10),
+                                Text(
+                                  music.lang == 'en' ? 'Chorus Reels' : 'Reels (Nakarat Akışı)',
+                                  style: TextStyle(fontSize: 13, color: fg),
+                                ),
+                              ],
+                            ),
+                          ),
                           PopupMenuItem(
                             value: 'charts',
                             child: Row(
@@ -4823,6 +4864,14 @@ class _HomeScreenState extends State<HomeScreen> {
             label: isEn ? 'Discover' : 'Keşfet',
             active: safeTabIndex == 0,
             onTap: () => _selectTab(0),
+          ),
+          navItem(
+            icon: Icons.video_library_rounded,
+            label: 'Reels',
+            active: false,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const ReelsScreen()),
+            ),
           ),
           navItem(
             icon: Icons.library_music_outlined,
