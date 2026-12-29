@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
+import '../utils/taste_match.dart';
 import 'lyric_sync_service.dart';
 
 enum CloudSyncStatus { idle, syncing, synced, error }
@@ -28,6 +29,7 @@ class PublicAccountProfile {
     this.website,
     this.events = const [],
     this.playlists = const [],
+    this.tasteProfile,
     this.isVerifiedAdmin = false,
   });
 
@@ -42,6 +44,7 @@ class PublicAccountProfile {
   final String? website;
   final List<Map<String, String>> events;
   final List<Playlist> playlists;
+  final TasteProfile? tasteProfile;
   final bool isVerifiedAdmin;
 }
 
@@ -269,6 +272,13 @@ class CloudSyncService extends ChangeNotifier {
     if (uid == null) return 0;
     return _directChats.where((t) => t.unreadBy.contains(uid)).length;
   }
+
+  TasteProfile get myTasteProfile => buildTasteProfile(
+        likedTrackIds: _music.likedTrackIds,
+        recentlyPlayedIds: _music.recentlyPlayedIds,
+        followedArtists: _music.followedArtists,
+        tracks: _music.tracks,
+      );
 
   void _init() {
     try {
@@ -778,6 +788,7 @@ class CloudSyncService extends ChangeNotifier {
               website: d['website']?.toString(),
               events: _parseEventsList(d['events']),
               playlists: pls,
+              tasteProfile: TasteProfile.fromDynamic(d['tasteProfile']),
               isVerifiedAdmin: d['isVerifiedAdmin'] == true,
             ),
           );
@@ -1485,6 +1496,7 @@ class CloudSyncService extends ChangeNotifier {
           'website': website.length > 200 ? website.substring(0, 200) : website,
           'events': events,
           'playlists': _music.playlists.take(40).map((p) => p.toJson()).toList(),
+          'tasteProfile': myTasteProfile.toMap(),
           'isVerifiedAdmin': isAdmin,
           'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
         },

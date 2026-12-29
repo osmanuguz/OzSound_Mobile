@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
+import '../utils/taste_match.dart';
 import 'listening_room_screen.dart';
 
 ImageProvider? _decodePeerAvatar(String? dataUrl) {
@@ -617,6 +618,14 @@ class _DirectChatRoomScreenState extends State<DirectChatRoomScreen> {
 
     final myUid = cloud.user?.uid;
     final isMutual = cloud.mutualProfiles.any((p) => p.uid == widget.peerUid);
+    final peerProfile = cloud.publicProfiles
+        .where((p) => p.uid == widget.peerUid)
+        .firstOrNull;
+    final tasteMatch = computeTasteMatch(
+      mine: cloud.myTasteProfile,
+      peer: peerProfile?.tasteProfile,
+      lang: music.lang,
+    );
     final chatId = myUid != null ? buildDirectChatId(myUid, widget.peerUid) : null;
 
     if (chatId != null) {
@@ -652,11 +661,35 @@ class _DirectChatRoomScreenState extends State<DirectChatRoomScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    widget.peerName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          widget.peerName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      if (tasteMatch != null) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF5500).withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            '%${tasteMatch.score} ${isEn ? 'Match' : 'Uyum'}',
+                            style: const TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFFFF5500),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   Text(
                     widget.peerRole == 'listener'

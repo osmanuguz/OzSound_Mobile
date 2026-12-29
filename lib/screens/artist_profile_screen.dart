@@ -11,6 +11,7 @@ import '../data/catalog_tracks.dart';
 import '../models/music_models.dart';
 import '../providers/music_provider.dart';
 import '../services/cloud_sync_service.dart';
+import '../utils/taste_match.dart';
 import '../widgets/oz_glass.dart';
 import '../widgets/oz_verified_badge.dart';
 import '../widgets/qr_share_sheet.dart';
@@ -1860,6 +1861,183 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
                 ),
               ),
             ),
+            // MÜZİK UYUMUNUZ (TASTE MATCH) KARTI
+            if (cloudUser != null && !canEdit && matchedPublic != null && matchedPublic.uid != cloudUser.uid)
+              SliverToBoxAdapter(
+                child: Builder(
+                  builder: (context) {
+                    final match = computeTasteMatch(
+                      mine: cloud.myTasteProfile,
+                      peer: matchedPublic.tasteProfile,
+                      lang: music.lang,
+                    );
+                    if (match == null) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              const Color(0xFFFF5500).withValues(alpha: dark ? 0.16 : 0.11),
+                              dark ? const Color(0xFF141414) : Colors.white,
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: const Color(0xFFFF5500).withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFF5500),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    '%${match.score}',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Text(
+                                            isEn ? 'Music Taste Match' : 'Müzik Uyumunuz',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w800,
+                                              color: fg,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 7,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFFF5500)
+                                                  .withValues(alpha: 0.18),
+                                              borderRadius: BorderRadius.circular(99),
+                                            ),
+                                            child: Text(
+                                              match.label,
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFFFF5500),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        match.sharedTrackIds.isNotEmpty
+                                            ? (isEn
+                                                ? '${match.sharedTrackIds.length} shared liked tracks'
+                                                : '${match.sharedTrackIds.length} ortak beğendiğiniz şarkı')
+                                            : match.sharedArtists.isNotEmpty
+                                                ? (isEn
+                                                    ? '${match.sharedArtists.length} shared artists'
+                                                    : '${match.sharedArtists.length} ortak takip ettiğiniz sanatçı')
+                                                : (isEn
+                                                    ? 'Based on your genres & likes'
+                                                    : 'Dinlediğiniz türler ve beğenilerinize göre'),
+                                        style: TextStyle(fontSize: 11, color: muted),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(99),
+                              child: LinearProgressIndicator(
+                                value: match.score / 100.0,
+                                minHeight: 6,
+                                backgroundColor: border,
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                  Color(0xFFFF5500),
+                                ),
+                              ),
+                            ),
+                            if (match.sharedGenres.isNotEmpty ||
+                                match.sharedArtists.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  ...match.sharedGenres.map(
+                                    (g) => Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: dark ? const Color(0xFF0C0C0C) : const Color(0xFFFAFAFA),
+                                        borderRadius: BorderRadius.circular(99),
+                                        border: Border.all(color: border),
+                                      ),
+                                      child: Text(
+                                        '#$g',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: fg,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  ...match.sharedArtists.map(
+                                    (a) => Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFF5500)
+                                            .withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Text(
+                                        a,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFFFF5500),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
             // 2 SÜTUNLU EDİTORYAL GÖVDE (Tablette 2 sütun, telefonda alt alta)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 32),
