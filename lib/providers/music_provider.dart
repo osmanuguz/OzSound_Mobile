@@ -958,6 +958,18 @@ class MusicProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void reorderUpNext(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= _upNextIds.length) return;
+    var target = newIndex;
+    if (target > oldIndex) target -= 1;
+    if (target < 0 || target >= _upNextIds.length || target == oldIndex) return;
+    final copy = List<String>.from(_upNextIds);
+    final item = copy.removeAt(oldIndex);
+    copy.insert(target, item);
+    _upNextIds = copy;
+    notifyListeners();
+  }
+
   void clearUpNext() {
     _upNextIds = [];
     notifyListeners();

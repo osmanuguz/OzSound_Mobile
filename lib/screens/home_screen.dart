@@ -3056,52 +3056,62 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          ...List.generate(upNext.length, (i) {
-            final t = upNext[i];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Material(
-                color: surface,
-                shape: RoundedRectangleBorder(
-                  side: BorderSide(color: const Color(0xFFFF5500).withValues(alpha: 0.5)),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: ListTile(
-                  dense: true,
-                  leading: Text(
-                    '#${i + 1}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFFFF5500),
+          ReorderableListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            itemCount: upNext.length,
+            onReorder: (oldIndex, newIndex) => music.reorderUpNext(oldIndex, newIndex),
+            itemBuilder: (_, i) {
+              final t = upNext[i];
+              return Padding(
+                key: ValueKey('upnext-${t.id}'),
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: surface,
+                  shape: RoundedRectangleBorder(
+                    side: BorderSide(color: const Color(0xFFFF5500).withValues(alpha: 0.5)),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: ListTile(
+                    dense: true,
+                    leading: ReorderableDragStartListener(
+                      index: i,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.drag_handle_rounded, size: 18, color: muted),
+                          const SizedBox(width: 4),
+                          Text(
+                            '#${i + 1}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFFF5500),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                    title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: fg)),
+                    subtitle: Text(t.artist, style: TextStyle(fontSize: 11, color: muted)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: Icon(Icons.close, size: 16, color: muted),
+                          onPressed: () => music.removeFromUpNext(t.id),
+                        ),
+                      ],
+                    ),
+                    onTap: () {
+                      music.removeFromUpNext(t.id);
+                      music.playTrack(t.id);
+                    },
                   ),
-                  title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: fg)),
-                  subtitle: Text(t.artist, style: TextStyle(fontSize: 11, color: muted)),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: Icon(Icons.keyboard_arrow_up, size: 18, color: muted),
-                        onPressed: i == 0 ? null : () => music.moveUpNext(i, -1),
-                      ),
-                      IconButton(
-                        icon: Icon(Icons.keyboard_arrow_down, size: 18, color: muted),
-                        onPressed: i == upNext.length - 1 ? null : () => music.moveUpNext(i, 1),
-                      ),
-                      IconButton(
-                        icon: Icon(Icons.close, size: 16, color: muted),
-                        onPressed: () => music.removeFromUpNext(t.id),
-                      ),
-                    ],
-                  ),
-                  onTap: () {
-                    music.removeFromUpNext(t.id);
-                    music.playTrack(t.id);
-                  },
                 ),
-              ),
-            );
-          }),
+              );
+            },
+          ),
           const SizedBox(height: 14),
         ],
         Text(
