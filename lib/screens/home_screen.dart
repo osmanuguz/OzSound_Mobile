@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -48,6 +49,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _miniPlayerDocked = false;
   bool _featuredExpanded = false;
   bool _repostsExpanded = false;
+  static const String _kCurrentAppVersion = '1.11.0';
+  String? _availableUpdateTag;
+  String? _availableUpdateUrl;
+  bool _updateBannerDismissed = false;
   final GlobalKey<NavigatorState> _tabletCenterNavKey = GlobalKey<NavigatorState>();
   final ValueNotifier<int> _tabNotifier = ValueNotifier<int>(0);
   final _playlistCtrl = TextEditingController();
@@ -202,7 +207,56 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _maybeShowWelcomeIntro();
+      _checkForAppUpdate();
     });
+  }
+
+  bool _isNewerVersion(String remoteTag, String localVersion) {
+    final rParts = remoteTag
+        .replaceFirst(RegExp(r'^[vV]'), '')
+        .split('.')
+        .map((e) => int.tryParse(e.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
+        .toList();
+    final lParts = localVersion
+        .split('.')
+        .map((e) => int.tryParse(e.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
+        .toList();
+    final len = rParts.length > lParts.length ? rParts.length : lParts.length;
+    for (var i = 0; i < len; i++) {
+      final r = i < rParts.length ? rParts[i] : 0;
+      final l = i < lParts.length ? lParts[i] : 0;
+      if (r > l) return true;
+      if (r < l) return false;
+    }
+    return false;
+  }
+
+  Future<void> _checkForAppUpdate() async {
+    HttpClient? client;
+    try {
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+      final req = await client.getUrl(
+        Uri.parse('https://api.github.com/repos/osmanuguz/OzSound_Mobile/releases/latest'),
+      );
+      req.headers.set('User-Agent', 'OzSound-Mobile/$_kCurrentAppVersion');
+      final res = await req.close().timeout(const Duration(seconds: 5));
+      if (res.statusCode != 200) return;
+      final body = await res.transform(utf8.decoder).join();
+      final data = jsonDecode(body) as Map<String, dynamic>;
+      final tag = data['tag_name']?.toString() ?? '';
+      final htmlUrl = data['html_url']?.toString() ??
+          'https://github.com/osmanuguz/OzSound_Mobile/releases/latest';
+      if (tag.isNotEmpty && _isNewerVersion(tag, _kCurrentAppVersion) && mounted) {
+        setState(() {
+          _availableUpdateTag = tag;
+          _availableUpdateUrl = htmlUrl;
+        });
+      }
+    } catch (_) {
+      // Çevrimdışı veya API sınırında sessizce geç
+    } finally {
+      client?.close(force: true);
+    }
   }
 
   Future<void> _maybeShowWelcomeIntro() async {
@@ -1915,6 +1969,68 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
       padding: EdgeInsets.all(isTablet ? 24 : 16),
       children: [
+        if (_availableUpdateTag != null && !_updateBannerDismissed) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFFF5500).withValues(alpha: 0.45)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.system_update_rounded, size: 18, color: Color(0xFFFF5500)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Yeni OzSound Sürümü Hazır ($_availableUpdateTag)',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: fg,
+                        ),
+                      ),
+                      Text(
+                        'Mevcut sürüm: v$_kCurrentAppVersion · Güncel APK bağlantısını kopyala.',
+                        style: TextStyle(fontSize: 11, color: muted),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    final url = _availableUpdateUrl ??
+                        'https://github.com/osmanuguz/OzSound_Mobile/releases/latest';
+                    Clipboard.setData(ClipboardData(text: url));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Güncelleme linki kopyalandı! Tarayıcıda açabilirsin.'),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFFFF5500),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    minimumSize: Size.zero,
+                  ),
+                  child: const Text('Güncelle', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                ),
+                IconButton(
+                  tooltip: 'Kapat',
+                  onPressed: () => setState(() => _updateBannerDismissed = true),
+                  icon: Icon(Icons.close_rounded, size: 16, color: muted),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ],
+            ),
+          ),
+        ],
         // Option A: Sahne Işığı Hero Vitrini (Yalnızca telefonda; tablette Web 2A gibi doğrudan Öne Çıkan Parçalar başlar)
         if (!isTablet && heroTrack != null && music.searchQuery.trim().isEmpty && music.selectedArtist == null) ...[
           Container(
@@ -3169,9 +3285,52 @@ class _HomeScreenState extends State<HomeScreen> {
         else
           ...recent.map((t) => _simpleTrackTile(music, t, surface, border, fg, muted)),
         const SizedBox(height: 22),
-        Text(
-          'İndirilenler / Çevrimdışı (${offline.length})',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: FutureBuilder<double>(
+                future: music.getOfflineStorageMb(),
+                builder: (ctx, snap) {
+                  final mb = (snap.data ?? 0).toStringAsFixed(1);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'İndirilenler & Depolama (${offline.length})',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg),
+                      ),
+                      if (offline.isNotEmpty)
+                        Text(
+                          'Kullanılan alan: $mb MB',
+                          style: TextStyle(fontSize: 11.5, color: muted),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            if (offline.isNotEmpty)
+              TextButton.icon(
+                onPressed: () async {
+                  await music.clearAllOfflineDownloads();
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Tüm çevrimdışı indirmeler temizlendi.'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.delete_sweep_outlined, size: 16),
+                label: const Text('Tümünü Temizle', style: TextStyle(fontSize: 11.5)),
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFFF5500),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: Size.zero,
+                ),
+              ),
+          ],
         ),
         const SizedBox(height: 10),
         if (offline.isEmpty)
@@ -3188,7 +3347,40 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           )
         else
-          ...offline.map((t) => _simpleTrackTile(music, t, surface, border, fg, muted)),
+          ...offline.map(
+            (t) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: surface,
+                shape: RoundedRectangleBorder(
+                  side: BorderSide(color: border),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: ListTile(
+                  dense: true,
+                  onTap: () => music.playTrack(t.id),
+                  leading: const Icon(Icons.download_done_rounded, color: Color(0xFFFF5500), size: 20),
+                  title: Text(
+                    t.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg),
+                  ),
+                  subtitle: Text(
+                    '${t.artist} · ${formatTime(t.durationSec)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: muted),
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'İndirmeyi Sil',
+                    icon: Icon(Icons.delete_outline, size: 18, color: muted),
+                    onPressed: () => music.toggleOfflineDownload(t.id),
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

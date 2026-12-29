@@ -1038,6 +1038,32 @@ class MusicProvider extends ChangeNotifier {
     }
   }
 
+  Future<double> getOfflineStorageMb() async {
+    int totalBytes = 0;
+    for (final path in _offlinePaths.values) {
+      try {
+        final f = File(path);
+        if (f.existsSync()) {
+          totalBytes += await f.length();
+        }
+      } catch (_) {}
+    }
+    return totalBytes / (1024 * 1024);
+  }
+
+  Future<void> clearAllOfflineDownloads() async {
+    final paths = _offlinePaths.values.toList();
+    _offlinePaths.clear();
+    for (final path in paths) {
+      try {
+        final f = File(path);
+        if (f.existsSync()) await f.delete();
+      } catch (_) {}
+    }
+    _saveLocalState(notifyCloud: false);
+    notifyListeners();
+  }
+
   void toggleFollowArtist(String artist) {
     if (_followedArtists.contains(artist)) {
       _followedArtists = _followedArtists.where((a) => a != artist).toList();
