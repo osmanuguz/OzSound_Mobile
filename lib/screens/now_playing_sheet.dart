@@ -233,48 +233,6 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                   ),
                                   const SizedBox(width: 8),
                                   InkWell(
-                                    onTap: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => const CarModeScreen(),
-                                        ),
-                                      );
-                                    },
-                                    borderRadius: BorderRadius.circular(99),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 11,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: accent,
-                                        borderRadius: BorderRadius.circular(99),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(
-                                            Icons.directions_car_rounded,
-                                            size: 15,
-                                            color: Colors.white,
-                                          ),
-                                          if (isWideTablet) ...[
-                                            const SizedBox(width: 5),
-                                            Text(
-                                              AppStrings.of(music.lang, 'carMode'),
-                                              style: const TextStyle(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  InkWell(
                                     onTap: () => Navigator.of(context).pop(),
                                     borderRadius: BorderRadius.circular(99),
                                     child: Container(
@@ -550,6 +508,12 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                     case 'add_to_playlist':
                       showAddToPlaylistSheet(context, track);
                       break;
+                    case 'spatial':
+                      final modes = SpatialMode.values;
+                      final nextIdx =
+                          (modes.indexOf(music.spatialMode) + 1) % modes.length;
+                      music.setSpatialMode(modes[nextIdx]);
+                      break;
                     case 'karaoke':
                       setState(() => _karaokeMode = !_karaokeMode);
                       break;
@@ -608,6 +572,33 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                   }
                 },
                 itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'spatial',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.headphones_rounded,
+                          size: 17,
+                          color: music.spatialMode != SpatialMode.standard
+                              ? accent
+                              : muted,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'HQ · ${music.spatialMode.label}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: music.spatialMode != SpatialMode.standard
+                                  ? accent
+                                  : fg,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   PopupMenuItem(
                     value: 'add_to_playlist',
                     child: Row(
@@ -923,6 +914,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
           const SizedBox(height: 12),
 
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               InkWell(
                 onTap: music.toggleShuffle,
@@ -959,55 +951,58 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              InkWell(
-                onTap: music.playPrev,
-                borderRadius: BorderRadius.circular(99),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: pillBg,
-                    border: Border.all(color: border),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InkWell(
+                    onTap: music.playPrev,
+                    borderRadius: BorderRadius.circular(99),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: pillBg,
+                        border: Border.all(color: border),
+                      ),
+                      child: Icon(Icons.skip_previous_rounded, size: 22, color: fg),
+                    ),
                   ),
-                  child: Icon(Icons.skip_previous_rounded, size: 22, color: fg),
-                ),
+                  const SizedBox(width: 12),
+                  InkWell(
+                    onTap: music.togglePlayPause,
+                    borderRadius: BorderRadius.circular(32),
+                    child: Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        music.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                        color: Colors.white,
+                        size: 30,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  InkWell(
+                    onTap: music.playNext,
+                    borderRadius: BorderRadius.circular(99),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: pillBg,
+                        border: Border.all(color: border),
+                      ),
+                      child: Icon(Icons.skip_next_rounded, size: 22, color: fg),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 10),
-              InkWell(
-                onTap: music.togglePlayPause,
-                borderRadius: BorderRadius.circular(32),
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: accent,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    music.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                    color: Colors.white,
-                    size: 30,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              InkWell(
-                onTap: music.playNext,
-                borderRadius: BorderRadius.circular(99),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: pillBg,
-                    border: Border.all(color: border),
-                  ),
-                  child: Icon(Icons.skip_next_rounded, size: 22, color: fg),
-                ),
-              ),
-              const SizedBox(width: 8),
               InkWell(
                 onTap: music.toggleRepeatOne,
                 borderRadius: BorderRadius.circular(99),
@@ -1042,38 +1037,6 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                           ),
                         ),
                     ],
-                  ),
-                ),
-              ),
-              const Spacer(),
-              // Tek tıkla değişen HQ Ses Profili mat hapı
-              InkWell(
-                onTap: () {
-                  final modes = SpatialMode.values;
-                  final nextIdx = (modes.indexOf(music.spatialMode) + 1) % modes.length;
-                  music.setSpatialMode(modes[nextIdx]);
-                },
-                borderRadius: BorderRadius.circular(99),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: music.spatialMode != SpatialMode.standard
-                        ? accent.withValues(alpha: 0.15)
-                        : pillBg,
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(
-                      color: music.spatialMode != SpatialMode.standard
-                          ? accent
-                          : border,
-                    ),
-                  ),
-                  child: Text(
-                    'HQ · ${music.spatialMode.label}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: music.spatialMode != SpatialMode.standard ? accent : fg,
-                    ),
                   ),
                 ),
               ),
