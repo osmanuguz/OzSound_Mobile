@@ -74,12 +74,11 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
     if (track == null) return const SizedBox.shrink();
 
     final dark = music.darkMode;
-    final border = dark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE5E5E5);
-    final pillBg = dark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.white.withValues(alpha: 0.85);
+    final bg = dark ? const Color(0xFF0B0B0D) : const Color(0xFFFAFAFA);
+    final border = dark ? const Color(0xFF242429) : const Color(0xFFE5E5E5);
+    final pillBg = dark ? const Color(0xFF131316) : Colors.white;
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
-    final muted = dark ? const Color(0xFF9CA3AF) : const Color(0xFF6B6B6B);
+    final muted = dark ? const Color(0xFFA1A1AA) : const Color(0xFF52525B);
     const accent = Color(0xFFFF5500);
 
     final coverImg = decodeDataUrlImage(track.coverImageUrl);
@@ -173,12 +172,9 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
         transform: Matrix4.translationValues(0, _dragY, 0),
         child: Opacity(
           opacity: dragOpacity,
-          child: OzAmbientBackground(
-            darkMode: dark,
-            coverImage: coverImg,
-            child: Scaffold(
-              backgroundColor: Colors.transparent,
-              body: SafeArea(
+          child: Scaffold(
+            backgroundColor: bg,
+            body: SafeArea(
                 child: Column(
                   children: [
                     // Parmağınla aşağı sürükleyerek kapatabileceğin üst tutamaç + yüzen cam üst bar
@@ -232,6 +228,48 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 1.0,
                                         color: muted,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  InkWell(
+                                    onTap: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => const CarModeScreen(),
+                                        ),
+                                      );
+                                    },
+                                    borderRadius: BorderRadius.circular(99),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 11,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: accent,
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.directions_car_rounded,
+                                            size: 15,
+                                            color: Colors.white,
+                                          ),
+                                          if (isWideTablet) ...[
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              AppStrings.of(music.lang, 'carMode'),
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -332,7 +370,6 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                   ],
                 ),
               ),
-            ),
           ),
         ),
       ),
@@ -887,15 +924,42 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
 
           Row(
             children: [
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                onPressed: music.toggleShuffle,
-                icon: Icon(
-                  Icons.shuffle_rounded,
-                  size: 18,
-                  color: music.shuffle ? accent : muted,
+              InkWell(
+                onTap: music.toggleShuffle,
+                borderRadius: BorderRadius.circular(99),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: music.shuffle ? accent.withValues(alpha: 0.15) : pillBg,
+                    border: Border.all(color: music.shuffle ? accent : border),
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Icon(
+                        Icons.shuffle_rounded,
+                        size: 17,
+                        color: music.shuffle ? accent : muted,
+                      ),
+                      if (music.shuffle)
+                        Positioned(
+                          bottom: 4,
+                          child: Container(
+                            width: 4,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: accent,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               InkWell(
                 onTap: music.playPrev,
                 borderRadius: BorderRadius.circular(99),
@@ -920,13 +984,6 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                   decoration: BoxDecoration(
                     color: accent,
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: accent.withValues(alpha: 0.50),
-                        blurRadius: 24,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
                   ),
                   child: Icon(
                     music.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
@@ -950,17 +1007,46 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                   child: Icon(Icons.skip_next_rounded, size: 22, color: fg),
                 ),
               ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                onPressed: music.toggleRepeatOne,
-                icon: Icon(
-                  Icons.repeat_one_rounded,
-                  size: 18,
-                  color: music.repeatOne ? accent : muted,
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: music.toggleRepeatOne,
+                borderRadius: BorderRadius.circular(99),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: music.repeatOne ? accent.withValues(alpha: 0.15) : pillBg,
+                    border: Border.all(color: music.repeatOne ? accent : border),
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Icon(
+                        music.repeatOne
+                            ? Icons.repeat_one_rounded
+                            : Icons.repeat_rounded,
+                        size: 17,
+                        color: music.repeatOne ? accent : muted,
+                      ),
+                      if (music.repeatOne)
+                        Positioned(
+                          bottom: 4,
+                          child: Container(
+                            width: 4,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: accent,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               const Spacer(),
-              // Web'deki tek tıkla değişen HQ Ses Profili cam hapı
+              // Tek tıkla değişen HQ Ses Profili mat hapı
               InkWell(
                 onTap: () {
                   final modes = SpatialMode.values;
@@ -972,12 +1058,12 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                   decoration: BoxDecoration(
                     color: music.spatialMode != SpatialMode.standard
-                        ? accent.withValues(alpha: 0.16)
+                        ? accent.withValues(alpha: 0.15)
                         : pillBg,
                     borderRadius: BorderRadius.circular(99),
                     border: Border.all(
                       color: music.spatialMode != SpatialMode.standard
-                          ? accent.withValues(alpha: 0.55)
+                          ? accent
                           : border,
                     ),
                   ),
@@ -1001,23 +1087,28 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
               final nearby = track.reactions
                   .where((r) => (r.timestampSec - currentSec).abs() <= 2)
                   .toList();
-              final nearbyEmojis = nearby.map((r) => r.emoji).toSet().take(4).join(' ');
+              const reactionItems = <({String key, IconData icon})>[
+                (key: '🔥', icon: Icons.local_fire_department_rounded),
+                (key: '❤️', icon: Icons.favorite_rounded),
+                (key: '🎧', icon: Icons.headphones_rounded),
+                (key: '👏', icon: Icons.auto_awesome_rounded),
+              ];
               return Row(
                 children: [
                   Expanded(
                     child: Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: ['🔥', '❤️', '🎧', '👏'].map((emoji) {
+                      children: reactionItems.map((item) {
                         final count =
-                            track.reactions.where((r) => r.emoji == emoji).length;
+                            track.reactions.where((r) => r.emoji == item.key).length;
                         return InkWell(
-                          onTap: () => music.addReaction(track.id, emoji, currentSec),
+                          onTap: () => music.addReaction(track.id, item.key, currentSec),
                           borderRadius: BorderRadius.circular(16),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 5,
+                              horizontal: 10,
+                              vertical: 6,
                             ),
                             decoration: BoxDecoration(
                               color: pillBg,
@@ -1027,12 +1118,16 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(emoji, style: const TextStyle(fontSize: 13)),
+                                Icon(item.icon, size: 15, color: accent),
                                 if (count > 0) ...[
                                   const SizedBox(width: 4),
                                   Text(
                                     '$count',
-                                    style: TextStyle(fontSize: 10, color: muted),
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: muted,
+                                    ),
                                   ),
                                 ],
                               ],
@@ -1050,13 +1145,24 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: accent.withValues(alpha: 0.4)),
                       ),
-                      child: Text(
-                        '$nearbyEmojis ${nearby.length}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: accent,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.local_fire_department_rounded,
+                            size: 13,
+                            color: accent,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${nearby.length}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: accent,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                 ],
