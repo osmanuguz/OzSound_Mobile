@@ -158,40 +158,29 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
   @override
   Widget build(BuildContext context) {
     final dark = context.watch<MusicProvider>().darkMode;
-    final bg = dark ? const Color(0xFF131316) : Colors.white;
+    final bg = dark ? const Color(0xFF0C0C0C) : const Color(0xFFFAFAFA);
     final border = dark ? const Color(0xFF2A2A2A) : const Color(0xFFE0E0E0);
     final fg = dark ? const Color(0xFFF5F5F5) : const Color(0xFF171717);
     final muted = dark ? const Color(0xFF8A8A8A) : const Color(0xFF6B6B6B);
     final coverImg = decodeDataUrlImage(_coverDataUrl);
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-          border: Border(top: BorderSide(color: border)),
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: bg,
+        foregroundColor: fg,
+        elevation: 0,
+        title: Text(
+          'Yeni Parça Yayınla',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      ),
+      body: SafeArea(
         child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Yeni Parça Yayınla',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
-                  ),
-                  IconButton(
-                    onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close, size: 20, color: muted),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
               // Kapak Fotoğrafı Seçici
               Row(
                 children: [
