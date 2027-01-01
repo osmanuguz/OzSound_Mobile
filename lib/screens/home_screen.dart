@@ -22,11 +22,13 @@ import '../widgets/qr_share_sheet.dart';
 import '../widgets/studio_tools_card.dart';
 import '../widgets/waveform_bars.dart';
 import 'artist_profile_screen.dart';
+import 'battle_arena_screen.dart';
 import 'charts_screen.dart';
 import 'collab_board_screen.dart';
 import 'direct_messages_screen.dart';
 import 'edit_track_sheet.dart';
 import 'listening_room_screen.dart';
+import 'music_quiz_screen.dart';
 import 'now_playing_sheet.dart';
 import 'open_mic_screen.dart';
 import 'reels_screen.dart';
@@ -1246,6 +1248,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               );
                               break;
+                            case 'battle_arena':
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const BattleArenaScreen(),
+                                ),
+                              );
+                              break;
+                            case 'music_quiz':
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const MusicQuizScreen(),
+                                ),
+                              );
+                              break;
                             case 'openmic':
                               Navigator.of(context).push(
                                 MaterialPageRoute<void>(
@@ -1321,6 +1337,34 @@ class _HomeScreenState extends State<HomeScreen> {
                                 const SizedBox(width: 10),
                                 Text(
                                   music.lang == 'en' ? 'Weekly Top 10' : 'Haftalık Top 10',
+                                  style: TextStyle(fontSize: 13, color: fg),
+                                ),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'battle_arena',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.bolt_rounded,
+                                    size: 18, color: Color(0xFFFF5500)),
+                                const SizedBox(width: 10),
+                                Text(
+                                  music.lang == 'en' ? '1v1 Battle Arena' : '1v1 Şarkı Düellosu',
+                                  style: TextStyle(fontSize: 13, color: fg),
+                                ),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'music_quiz',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.headphones_rounded,
+                                    size: 18, color: Color(0xFFFF5500)),
+                                const SizedBox(width: 10),
+                                Text(
+                                  music.lang == 'en' ? '5-Second Quiz' : '5 Saniyede Bil',
                                   style: TextStyle(fontSize: 13, color: fg),
                                 ),
                               ],
@@ -4512,6 +4556,18 @@ class _HomeScreenState extends State<HomeScreen> {
             label: isEn ? 'Charts' : 'Trendler',
             active: false,
             onTap: () => _openPage(const ChartsScreen()),
+          ),
+          navItem(
+            icon: Icons.bolt_rounded,
+            label: isEn ? '1v1 Battle' : '1v1 Düello',
+            active: false,
+            onTap: () => _openPage(const BattleArenaScreen()),
+          ),
+          navItem(
+            icon: Icons.headphones_rounded,
+            label: isEn ? '5s Quiz' : '5 Sn Quiz',
+            active: false,
+            onTap: () => _openPage(const MusicQuizScreen()),
           ),
           navItem(
             icon: Icons.radio_rounded,

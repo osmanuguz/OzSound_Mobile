@@ -514,6 +514,12 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                           (modes.indexOf(music.spatialMode) + 1) % modes.length;
                       music.setSpatialMode(modes[nextIdx]);
                       break;
+                    case 'audio_fx':
+                      final presets = AudioFxPreset.values;
+                      final nextFxIdx =
+                          (presets.indexOf(music.audioFxPreset) + 1) % presets.length;
+                      music.setAudioFxPreset(presets[nextFxIdx]);
+                      break;
                     case 'karaoke':
                       setState(() => _karaokeMode = !_karaokeMode);
                       break;
@@ -559,12 +565,18 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                       }
                       break;
                     case 'copy_ts_link':
-                      final url =
-                          'https://ozsound.com/?track=${Uri.encodeComponent(track.id)}&t=$currentSec';
+                      final url = buildShareTrackUrl(
+                        track.id,
+                        demoToken: track.demoToken,
+                      );
                       Clipboard.setData(ClipboardData(text: url));
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('${formatTime(currentSec)} anından link kopyalandı'),
+                          content: Text(
+                            track.isUnlistedDemo
+                                ? 'Özel demo linki kopyalandı'
+                                : 'Zengin paylaşım linki kopyalandı',
+                          ),
                           duration: const Duration(seconds: 2),
                         ),
                       );
@@ -591,6 +603,33 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: music.spatialMode != SpatialMode.standard
+                                  ? accent
+                                  : fg,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'audio_fx',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.auto_fix_high_rounded,
+                          size: 17,
+                          color: music.audioFxPreset != AudioFxPreset.normal
+                              ? accent
+                              : muted,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Ses FX · ${music.audioFxPreset.label}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: music.audioFxPreset != AudioFxPreset.normal
                                   ? accent
                                   : fg,
                             ),

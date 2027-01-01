@@ -16,6 +16,70 @@ import 'lyric_sync_service.dart';
 
 enum CloudSyncStatus { idle, syncing, synced, error }
 
+const String kOzSoundApiBase = 'https://ozsound-api.vercel.app';
+
+String buildShareTrackUrl(String trackId, {String? demoToken}) {
+  final base = '$kOzSoundApiBase/api/share?track=${Uri.encodeComponent(trackId)}';
+  if (demoToken != null && demoToken.trim().isNotEmpty) {
+    return '$base&demo=${Uri.encodeComponent(demoToken.trim())}';
+  }
+  return base;
+}
+
+String getCurrentWeekKey([DateTime? now]) {
+  final utc = (now ?? DateTime.now()).toUtc();
+  final d = DateTime.utc(utc.year, utc.month, utc.day);
+  final dayNum = d.weekday; // 1=Mon .. 7=Sun
+  final thursday = d.add(Duration(days: 4 - dayNum));
+  final yearStart = DateTime.utc(thursday.year, 1, 1);
+  final weekNo = ((thursday.difference(yearStart).inDays + 1) / 7).ceil();
+  return '${thursday.year}-W${weekNo.toString().padLeft(2, '0')}';
+}
+
+class BattleVote {
+  const BattleVote({
+    required this.id,
+    required this.weekKey,
+    required this.matchId,
+    required this.uid,
+    required this.choice,
+    required this.trackId,
+    required this.updatedAtMs,
+  });
+
+  final String id;
+  final String weekKey;
+  final String matchId;
+  final String uid;
+  final String choice; // 'A' | 'B'
+  final String trackId;
+  final int updatedAtMs;
+}
+
+List<EarlyDiscovererBadge> _parseEarlyBadges(dynamic raw) {
+  if (raw is! List) return const [];
+  final seen = <String>{};
+  final out = <EarlyDiscovererBadge>[];
+  for (final item in raw) {
+    if (item is! Map) continue;
+    final badge = EarlyDiscovererBadge.fromJson(Map<String, dynamic>.from(item));
+    if (badge.trackId.isEmpty || seen.contains(badge.trackId)) continue;
+    seen.add(badge.trackId);
+    out.add(badge);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+bool _isR2TrackUrl(String? raw) {
+  if (raw == null || raw.isEmpty) return false;
+  final uri = Uri.tryParse(raw.trim());
+  if (uri == null || uri.scheme != 'https') return false;
+  final host = uri.host.toLowerCase();
+  return (host == 'media.ozsound.com' || host.endsWith('.r2.dev')) &&
+      uri.path.startsWith('/tracks/');
+}
+
 class PublicAccountProfile {
   const PublicAccountProfile({
     required this.uid,
@@ -30,6 +94,7 @@ class PublicAccountProfile {
     this.events = const [],
     this.playlists = const [],
     this.tasteProfile,
+    this.earlyBadges = const [],
     this.isVerifiedAdmin = false,
   });
 
@@ -45,6 +110,7 @@ class PublicAccountProfile {
   final List<Map<String, String>> events;
   final List<Playlist> playlists;
   final TasteProfile? tasteProfile;
+  final List<EarlyDiscovererBadge> earlyBadges;
   final bool isVerifiedAdmin;
 }
 
@@ -187,6 +253,14 @@ class CloudSyncService extends ChangeNotifier {
     _music.onTrackPlayed = (track) {
       if (track.isUserUploaded) {
         incrementCommunityPlayCount(track.id);
+      }
+      if (_user != null) {
+        _music.awardEarlyBadgeIfEligible(track, currentUid: _user!.uid);
+      }
+    };
+    _music.onTrackLiked = (track) {
+      if (_user != null) {
+        _music.awardEarlyBadgeIfEligible(track, currentUid: _user!.uid);
       }
     };
     _init();
@@ -336,6 +410,7 @@ class CloudSyncService extends ChangeNotifier {
       'followedArtists': _music.followedArtists,
       'recentlyPlayedIds': _music.recentlyPlayedIds,
       'playlists': _music.playlists.map((p) => p.toJson()).toList(),
+      'earlyBadges': _music.earlyBadges.map((b) => b.toJson()).toList(),
       'artistProfiles': _serializeArtistProfilesForCloud(_music.artistProfiles),
       'myProfile': _music.myProfile,
     };
@@ -418,6 +493,7 @@ class CloudSyncService extends ChangeNotifier {
                 ?.map((e) => Playlist.fromJson(Map<String, dynamic>.from(e as Map)))
                 .toList() ??
             const <Playlist>[];
+        final earlyBadges = _parseEarlyBadges(data['earlyBadges']);
         final rawProfiles = data['artistProfiles'];
         final artistProfiles = <String, Map<String, String>>{};
         if (rawProfiles is Map) {
@@ -469,6 +545,7 @@ class CloudSyncService extends ChangeNotifier {
           'followedArtists': followed,
           'recentlyPlayedIds': recent,
           'playlists': playlists.map((p) => p.toJson()).toList(),
+          'earlyBadges': earlyBadges.map((b) => b.toJson()).toList(),
           'artistProfiles': artistProfiles,
           'myProfile': myProfile,
         };
@@ -479,6 +556,7 @@ class CloudSyncService extends ChangeNotifier {
           followedArtists: followed,
           recentlyPlayedIds: recent,
           playlists: playlists,
+          earlyBadges: earlyBadges,
           artistProfiles: artistProfiles,
           myProfile: myProfile,
         );
@@ -507,6 +585,7 @@ class CloudSyncService extends ChangeNotifier {
       'followedArtists': _music.followedArtists,
       'recentlyPlayedIds': _music.recentlyPlayedIds,
       'playlists': _music.playlists.map((p) => p.toJson()).toList(),
+      'earlyBadges': _music.earlyBadges.map((b) => b.toJson()).toList(),
       'artistProfiles': _serializeArtistProfilesForCloud(_music.artistProfiles),
       'myProfile': _music.myProfile,
     };
@@ -789,6 +868,7 @@ class CloudSyncService extends ChangeNotifier {
               events: _parseEventsList(d['events']),
               playlists: pls,
               tasteProfile: TasteProfile.fromDynamic(d['tasteProfile']),
+              earlyBadges: _parseEarlyBadges(d['earlyBadges']),
               isVerifiedAdmin: d['isVerifiedAdmin'] == true,
             ),
           );
@@ -880,14 +960,19 @@ class CloudSyncService extends ChangeNotifier {
         final list = snap.docs
             .where((doc) {
               final d = doc.data();
+              final isDemo = d['isUnlistedDemo'] == true;
+              final isOwner = _user != null && d['uid']?.toString() == _user!.uid;
+              if (isDemo && !isAdmin && !isOwner) return false;
               final status = d['moderationStatus']?.toString() ?? 'approved';
               if (status == 'approved') return true;
               if (isAdmin) return true;
-              return _user != null && d['uid']?.toString() == _user!.uid;
+              return isOwner;
             })
             .map((doc) {
           final d = doc.data();
           final rawWave = (d['waveform'] as List?)?.map((e) => (e as num).toDouble()).toList();
+          final rawAudioUrl = d['audioUrl']?.toString();
+          final hasR2 = _isR2TrackUrl(rawAudioUrl);
           return Track(
             id: doc.id,
             title: d['title']?.toString() ?? 'İsimsiz Parça',
@@ -896,7 +981,7 @@ class CloudSyncService extends ChangeNotifier {
             durationSec: (d['durationSec'] as num?)?.toInt() ?? 180,
             plays: (d['plays'] as num?)?.toInt() ?? 1,
             likes: (d['likes'] as num?)?.toInt() ?? 0,
-            assetPath: 'assets/audio/gece_surusu.mp3',
+            assetPath: hasR2 ? rawAudioUrl : 'assets/audio/gece_surusu.mp3',
             coverImageUrl: (d['coverImageUrl']?.toString().isNotEmpty ?? false)
                 ? d['coverImageUrl'].toString()
                 : null,
@@ -908,8 +993,13 @@ class CloudSyncService extends ChangeNotifier {
             comments: const [],
             createdAt: d['createdAt']?.toString() ?? '2026-12-10',
             isUserUploaded: true,
-            hasCloudAudio: d['hasCloudAudio'] == true || ((d['chunkCount'] as num?)?.toInt() ?? 0) > 0,
+            hasCloudAudio:
+                !hasR2 && (d['hasCloudAudio'] == true || ((d['chunkCount'] as num?)?.toInt() ?? 0) > 0),
             ownerUid: d['uid']?.toString(),
+            isUnlistedDemo: d['isUnlistedDemo'] == true,
+            demoToken: (d['demoToken']?.toString().isNotEmpty ?? false)
+                ? d['demoToken'].toString()
+                : null,
           );
         }).toList();
         _cloudTrackIds
@@ -946,7 +1036,45 @@ class CloudSyncService extends ChangeNotifier {
     }
   }
 
-  /// Yayın öncesi tam hazırlık: 1) Ses parçaları 2) Gemini söz senkronu (bekler) 3) Yayına alma
+  Future<String?> _tryUploadAudioToR2({
+    required String trackId,
+    required String base64Data,
+    String mime = 'audio/mpeg',
+  }) async {
+    final u = _user;
+    if (u == null) return null;
+    HttpClient? client;
+    try {
+      final token = await u.getIdToken();
+      if (token == null || token.isEmpty) return null;
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+      final req = await client.postUrl(Uri.parse('$kOzSoundApiBase/api/r2-upload'));
+      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      req.write(jsonEncode({
+        'trackId': trackId,
+        'mime': mime,
+        'base64': base64Data,
+      }));
+      final res = await req.close().timeout(const Duration(seconds: 26));
+      if (res.statusCode != 200) return null;
+      final body = await res.transform(utf8.decoder).join();
+      final decoded = jsonDecode(body);
+      if (decoded is Map &&
+          decoded['uploaded'] == true &&
+          decoded['audioUrl'] is String &&
+          (decoded['audioUrl'] as String).startsWith('https://')) {
+        return decoded['audioUrl'] as String;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    } finally {
+      client?.close(force: true);
+    }
+  }
+
+  /// Yayın öncesi tam hazırlık: 1) Cloudflare R2 veya Firestore ses yükleme 2) Gemini söz senkronu 3) Yayına alma
   Future<Track> prepareAndPublishTrack(
     Track track, {
     void Function(String status)? onStatus,
@@ -956,37 +1084,50 @@ class CloudSyncService extends ChangeNotifier {
 
     var hasCloudAudio = false;
     var chunkCount = 0;
+    String? r2AudioUrl;
 
     onStatus?.call('Ses dosyası buluta hazırlanıyor...');
     if (track.filePath != null && track.filePath!.isNotEmpty) {
       final file = File(track.filePath!);
       if (file.existsSync()) {
         final bytes = await file.readAsBytes();
-        if (bytes.isNotEmpty && bytes.length <= 12 * 1024 * 1024) {
+        if (bytes.isNotEmpty && bytes.length <= 15 * 1024 * 1024) {
           final b64 = base64Encode(bytes);
-          const chunkSize = 500000;
-          chunkCount = (b64.length / chunkSize).ceil();
-          final trackDoc =
-              FirebaseFirestore.instance.collection('community_tracks').doc(track.id);
-          for (var i = 0; i < chunkCount; i++) {
-            final start = i * chunkSize;
-            final end = (start + chunkSize > b64.length) ? b64.length : start + chunkSize;
-            await trackDoc
-                .collection('audio_chunks')
-                .doc(i.toString().padLeft(4, '0'))
-                .set({
-              'index': i,
-              'data': b64.substring(start, end),
-              'mime': 'audio/mpeg',
-              'uid': _user!.uid,
-            });
+          // 1. Cloudflare R2 CDN yüklemesini dene (yapılandırılmışsa 0 çıkış maliyeti)
+          r2AudioUrl = await _tryUploadAudioToR2(
+            trackId: track.id,
+            base64Data: b64,
+            mime: 'audio/mpeg',
+          );
+          // 2. Yapılandırılmadıysa güvenli yedek: Firestore audio_chunks
+          if (r2AudioUrl == null && bytes.length <= 12 * 1024 * 1024) {
+            const chunkSize = 500000;
+            chunkCount = (b64.length / chunkSize).ceil();
+            final trackDoc =
+                FirebaseFirestore.instance.collection('community_tracks').doc(track.id);
+            for (var i = 0; i < chunkCount; i++) {
+              final start = i * chunkSize;
+              final end = (start + chunkSize > b64.length) ? b64.length : start + chunkSize;
+              await trackDoc
+                  .collection('audio_chunks')
+                  .doc(i.toString().padLeft(4, '0'))
+                  .set({
+                'index': i,
+                'data': b64.substring(start, end),
+                'mime': 'audio/mpeg',
+                'uid': _user!.uid,
+              });
+            }
+            hasCloudAudio = true;
           }
-          hasCloudAudio = true;
         }
       }
     }
 
-    var finalTrack = track;
+    var finalTrack = track.copyWith(
+      assetPath: r2AudioUrl ?? track.assetPath,
+      hasCloudAudio: hasCloudAudio,
+    );
     final hasManualLyrics = track.lyrics != null && track.lyrics!.trim().isNotEmpty;
     if (useAiSync &&
         hasCloudAudio &&
@@ -1008,7 +1149,9 @@ class CloudSyncService extends ChangeNotifier {
       _autoSyncedLyricIds.add(track.id);
     }
 
-    onStatus?.call('Parça yayınlanıyor...');
+    onStatus?.call(
+      finalTrack.isUnlistedDemo ? 'Gizli demo hazırlanıyor...' : 'Parça yayınlanıyor...',
+    );
     await FirebaseFirestore.instance.collection('community_tracks').doc(finalTrack.id).set({
       'title': finalTrack.title,
       'artist': finalTrack.artist,
@@ -1016,7 +1159,7 @@ class CloudSyncService extends ChangeNotifier {
       'durationSec': finalTrack.durationSec,
       'plays': finalTrack.plays,
       'likes': finalTrack.likes,
-      'audioUrl': './audio/gece_surusu.mp3',
+      'audioUrl': r2AudioUrl ?? './audio/gece_surusu.mp3',
       'hasCloudAudio': hasCloudAudio,
       'chunkCount': chunkCount,
       'coverImageUrl': finalTrack.coverImageUrl ?? '',
@@ -1027,6 +1170,8 @@ class CloudSyncService extends ChangeNotifier {
       'waveform': finalTrack.waveform,
       'moderationStatus': isAdmin ? 'approved' : 'pending',
       'moderationReason': '',
+      'isUnlistedDemo': finalTrack.isUnlistedDemo,
+      'demoToken': finalTrack.isUnlistedDemo ? (finalTrack.demoToken ?? '') : '',
       'uid': _user!.uid,
       'createdAt': finalTrack.createdAt,
       'createdAtMs': DateTime.now().millisecondsSinceEpoch,
@@ -1497,6 +1642,7 @@ class CloudSyncService extends ChangeNotifier {
           'events': events,
           'playlists': _music.playlists.take(40).map((p) => p.toJson()).toList(),
           'tasteProfile': myTasteProfile.toMap(),
+          'earlyBadges': _music.earlyBadges.take(20).map((b) => b.toJson()).toList(),
           'isVerifiedAdmin': isAdmin,
           'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
         },
@@ -1697,6 +1843,61 @@ class CloudSyncService extends ChangeNotifier {
           .doc(repostId)
           .delete();
     } catch (_) {}
+  }
+
+  // --- Haftalık 1v1 Şarkı / Beat Düellosu (Battle Arena) ---
+  Stream<List<BattleVote>> streamBattleVotes(String weekKey) {
+    if (!_firebaseAvailable) return const Stream.empty();
+    return FirebaseFirestore.instance
+        .collection('battle_votes')
+        .where('weekKey', isEqualTo: weekKey)
+        .snapshots()
+        .map((snap) {
+      final list = <BattleVote>[];
+      for (final doc in snap.docs) {
+        final d = doc.data();
+        final choice = (d['choice'] ?? '').toString();
+        if (choice != 'A' && choice != 'B') continue;
+        list.add(
+          BattleVote(
+            id: doc.id,
+            weekKey: (d['weekKey'] ?? weekKey).toString(),
+            matchId: (d['matchId'] ?? '').toString(),
+            uid: (d['uid'] ?? '').toString(),
+            choice: choice,
+            trackId: (d['trackId'] ?? '').toString(),
+            updatedAtMs: (d['updatedAtMs'] as num?)?.toInt() ?? 0,
+          ),
+        );
+      }
+      return list;
+    });
+  }
+
+  Future<String?> castBattleVote({
+    required String weekKey,
+    required String matchId,
+    required String choice,
+    required String trackId,
+  }) async {
+    final u = _user;
+    if (!_firebaseAvailable || u == null) {
+      return 'Oy vermek için önce giriş yapmalısın.';
+    }
+    try {
+      final voteId = '${weekKey}__${matchId}__${u.uid}';
+      await FirebaseFirestore.instance.collection('battle_votes').doc(voteId).set({
+        'weekKey': weekKey,
+        'matchId': matchId,
+        'uid': u.uid,
+        'choice': choice,
+        'trackId': trackId,
+        'updatedAtMs': DateTime.now().millisecondsSinceEpoch,
+      });
+      return null;
+    } catch (e) {
+      return 'Oy kaydedilemedi: $e';
+    }
   }
 
   @override

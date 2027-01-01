@@ -26,6 +26,53 @@ enum SpatialMode {
   final String label;
 }
 
+enum AudioFxPreset {
+  normal('Normal'),
+  slowedReverb('Slowed + Reverb'),
+  nightcore('Nightcore'),
+  practice75('Pratik %75');
+
+  const AudioFxPreset(this.label);
+  final String label;
+}
+
+class EarlyDiscovererBadge {
+  const EarlyDiscovererBadge({
+    required this.trackId,
+    required this.trackTitle,
+    required this.artist,
+    required this.rankAtDiscovery,
+    required this.discoveredAtMs,
+  });
+
+  final String trackId;
+  final String trackTitle;
+  final String artist;
+  final int rankAtDiscovery;
+  final int discoveredAtMs;
+
+  Map<String, dynamic> toJson() => {
+        'trackId': trackId,
+        'trackTitle': trackTitle,
+        'artist': artist,
+        'rankAtDiscovery': rankAtDiscovery,
+        'discoveredAtMs': discoveredAtMs,
+      };
+
+  factory EarlyDiscovererBadge.fromJson(Map<String, dynamic> json) =>
+      EarlyDiscovererBadge(
+        trackId: json['trackId']?.toString() ?? '',
+        trackTitle: json['trackTitle']?.toString() ?? 'Parça',
+        artist: json['artist']?.toString() ?? 'Sanatçı',
+        rankAtDiscovery: ((json['rankAtDiscovery'] ?? json['rank']) as num?)
+                ?.toInt()
+                .clamp(1, 50) ??
+            1,
+        discoveredAtMs: (json['discoveredAtMs'] as num?)?.toInt() ??
+            DateTime.now().millisecondsSinceEpoch,
+      );
+}
+
 const List<String> kTrackGenres = [
   'Tümü',
   'Türkçe Pop',
@@ -169,6 +216,8 @@ class Track {
     this.isUserUploaded = false,
     this.hasCloudAudio = false,
     this.ownerUid,
+    this.isUnlistedDemo = false,
+    this.demoToken,
     this.album,
     this.tags = const [],
     this.story,
@@ -197,6 +246,8 @@ class Track {
   final bool isUserUploaded;
   final bool hasCloudAudio;
   final String? ownerUid;
+  final bool isUnlistedDemo;
+  final String? demoToken;
   final String? album;
   final List<String> tags;
   final String? story;
@@ -212,6 +263,10 @@ class Track {
     bool clearCover = false,
     String? description,
     String? lyrics,
+    String? assetPath,
+    bool? hasCloudAudio,
+    bool? isUnlistedDemo,
+    String? demoToken,
     String? album,
     List<String>? tags,
     String? story,
@@ -234,7 +289,7 @@ class Track {
       plays: plays ?? this.plays,
       likes: likes ?? this.likes,
       likedByMe: likedByMe ?? this.likedByMe,
-      assetPath: assetPath,
+      assetPath: assetPath ?? this.assetPath,
       filePath: filePath,
       coverImageUrl: clearCover ? null : (coverImageUrl ?? this.coverImageUrl),
       description: description ?? this.description,
@@ -244,8 +299,10 @@ class Track {
       reactions: reactions ?? this.reactions,
       createdAt: createdAt,
       isUserUploaded: isUserUploaded,
-      hasCloudAudio: hasCloudAudio,
+      hasCloudAudio: hasCloudAudio ?? this.hasCloudAudio,
       ownerUid: ownerUid,
+      isUnlistedDemo: isUnlistedDemo ?? this.isUnlistedDemo,
+      demoToken: demoToken ?? this.demoToken,
       album: album ?? this.album,
       tags: tags ?? this.tags,
       story: story ?? this.story,
@@ -276,6 +333,8 @@ class Track {
         'isUserUploaded': isUserUploaded,
         'hasCloudAudio': hasCloudAudio,
         'ownerUid': ownerUid,
+        'isUnlistedDemo': isUnlistedDemo,
+        'demoToken': demoToken,
         'album': album,
         'tags': tags,
         'story': story,
@@ -314,6 +373,8 @@ class Track {
         isUserUploaded: json['isUserUploaded'] == true,
         hasCloudAudio: json['hasCloudAudio'] == true,
         ownerUid: json['ownerUid']?.toString(),
+        isUnlistedDemo: json['isUnlistedDemo'] == true,
+        demoToken: json['demoToken']?.toString(),
         album: json['album']?.toString(),
         tags: (json['tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
         story: json['story']?.toString(),

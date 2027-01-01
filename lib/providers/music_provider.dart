@@ -149,6 +149,7 @@ class MusicProvider extends ChangeNotifier {
   List<String> _followedArtists = [];
   List<String> _recentlyPlayedIds = [];
   List<String> _upNextIds = [];
+  List<EarlyDiscovererBadge> _earlyBadges = [];
   Map<String, String> _offlinePaths = {};
   Map<String, Map<String, String>> _artistProfiles = buildInitialArtistProfiles();
   Map<String, String> _myProfile = {
@@ -168,6 +169,7 @@ class MusicProvider extends ChangeNotifier {
   String _eqPreset = 'Düz';
   double _playbackRate = 1.0;
   SpatialMode _spatialMode = SpatialMode.standard;
+  AudioFxPreset _audioFxPreset = AudioFxPreset.normal;
   int? _sleepMinutesLeft;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
@@ -184,11 +186,13 @@ class MusicProvider extends ChangeNotifier {
   VoidCallback? onCloudRelevantStateChanged;
   Future<String?> Function(String trackId)? onFetchCloudAudioFile;
   void Function(Track track)? onTrackPlayed;
+  void Function(Track track)? onTrackLiked;
 
   List<Track> get tracks => _tracks;
   List<Playlist> get playlists => _playlists;
   List<String> get followedArtists => _followedArtists;
   List<String> get recentlyPlayedIds => _recentlyPlayedIds;
+  List<EarlyDiscovererBadge> get earlyBadges => _earlyBadges;
   List<String> get upNextIds => _upNextIds;
   List<Track> get upNextTracks {
     final map = {for (final t in _tracks) t.id: t};
@@ -222,6 +226,7 @@ class MusicProvider extends ChangeNotifier {
     'Vokal': [-2, 0, 4, 4, 1],
   };
   SpatialMode get spatialMode => _spatialMode;
+  AudioFxPreset get audioFxPreset => _audioFxPreset;
   int? get sleepMinutesLeft => _sleepMinutesLeft;
   Duration get position => _position;
   Duration get duration => _duration;
@@ -269,6 +274,7 @@ class MusicProvider extends ChangeNotifier {
     final q = _searchQuery.trim().toLowerCase();
     final tagRe = RegExp(r'\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]');
     final list = _tracks.where((t) {
+      if (t.isUnlistedDemo) return false;
       if (_onlyFollowing && !_followedArtists.contains(t.artist)) return false;
       if (_selectedTag != null && !t.tags.contains(_selectedTag)) return false;
       if (_selectedArtist != null && t.artist != _selectedArtist) return false;
@@ -340,6 +346,14 @@ class MusicProvider extends ChangeNotifier {
         _recentlyPlayedIds =
             (map['recentlyPlayedIds'] as List).map((e) => e.toString()).toList();
       }
+      if (map['earlyBadges'] is List) {
+        _earlyBadges = (map['earlyBadges'] as List)
+            .whereType<Map>()
+            .map((e) => EarlyDiscovererBadge.fromJson(Map<String, dynamic>.from(e)))
+            .where((b) => b.trackId.isNotEmpty)
+            .take(20)
+            .toList();
+      }
       if (map['offlinePaths'] is Map) {
         _offlinePaths = (map['offlinePaths'] as Map)
             .map((k, v) => MapEntry(k.toString(), v.toString()));
@@ -394,6 +408,7 @@ class MusicProvider extends ChangeNotifier {
         'likedTrackIds': likedTrackIds,
         'followedArtists': _followedArtists,
         'recentlyPlayedIds': _recentlyPlayedIds,
+        'earlyBadges': _earlyBadges.map((b) => b.toJson()).toList(),
         'offlinePaths': _offlinePaths,
         'artistProfiles': _artistProfiles,
         'myProfile': _myProfile,
@@ -510,12 +525,20 @@ class MusicProvider extends ChangeNotifier {
     required List<String> followedArtists,
     required List<String> recentlyPlayedIds,
     required List<Playlist> playlists,
+    List<EarlyDiscovererBadge>? earlyBadges,
     Map<String, Map<String, String>>? artistProfiles,
     Map<String, String>? myProfile,
   }) {
     final likedSet = likedTrackIds.toSet();
     _followedArtists = List<String>.from(followedArtists);
     _recentlyPlayedIds = List<String>.from(recentlyPlayedIds);
+    if (earlyBadges != null && earlyBadges.isNotEmpty) {
+      final merged = <String, EarlyDiscovererBadge>{
+        for (final b in earlyBadges) b.trackId: b,
+        for (final b in _earlyBadges) b.trackId: b,
+      };
+      _earlyBadges = merged.values.take(20).toList();
+    }
     if (playlists.isNotEmpty) {
       _playlists = List<Playlist>.from(playlists);
     }
@@ -599,6 +622,7 @@ class MusicProvider extends ChangeNotifier {
     _tracks = _tracks.map((t) => t.copyWith(likedByMe: false)).toList();
     _followedArtists = [];
     _recentlyPlayedIds = [];
+    _earlyBadges = [];
     _upNextIds = [];
     _playlists = [
       Playlist(
@@ -701,12 +725,79 @@ class MusicProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _applySpeedAndPitch() async {
+    if (_player == null) return;
+    double speed = _playbackRate;
+    double pitch = 1.0;
+    switch (_audioFxPreset) {
+      case AudioFxPreset.normal:
+        speed = _playbackRate;
+        pitch = 1.0;
+        break;
+      case AudioFxPreset.slowedReverb:
+        speed = 0.84;
+        pitch = 0.88;
+        break;
+      case AudioFxPreset.nightcore:
+        speed = 1.22;
+        pitch = 1.15;
+        break;
+      case AudioFxPreset.practice75:
+        speed = 0.75;
+        pitch = 1.0;
+        break;
+    }
+    try {
+      await _player!.setSpeed(speed);
+    } catch (_) {}
+    try {
+      await _player!.setPitch(pitch);
+    } catch (_) {}
+  }
+
   Future<void> setPlaybackRate(double rate) async {
     _playbackRate = rate;
-    try {
-      await _player?.setSpeed(rate);
-    } catch (_) {}
+    await _applySpeedAndPitch();
     notifyListeners();
+  }
+
+  Future<void> setAudioFxPreset(AudioFxPreset preset) async {
+    _audioFxPreset = preset;
+    await _applySpeedAndPitch();
+    notifyListeners();
+  }
+
+  Future<void> pausePlayback() async {
+    _isPlaying = false;
+    notifyListeners();
+    try {
+      await _player?.pause();
+    } catch (_) {}
+  }
+
+  bool awardEarlyBadgeIfEligible(Track track, {String? currentUid}) {
+    if (currentUid == null || currentUid.isEmpty) return false;
+    if (track.isUnlistedDemo || !track.isUserUploaded) return false;
+    if (track.ownerUid != null && track.ownerUid == currentUid) return false;
+    if (track.plays > 50) return false;
+    if (_earlyBadges.length >= 20 ||
+        _earlyBadges.any((b) => b.trackId == track.id)) {
+      return false;
+    }
+    final rank = track.plays.clamp(1, 50);
+    _earlyBadges = [
+      EarlyDiscovererBadge(
+        trackId: track.id,
+        trackTitle: track.title,
+        artist: track.artist,
+        rankAtDiscovery: rank,
+        discoveredAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+      ..._earlyBadges,
+    ].take(20).toList();
+    _saveLocalState();
+    notifyListeners();
+    return true;
   }
 
   Future<void> setSpatialMode(SpatialMode mode) async {
@@ -831,7 +922,7 @@ class MusicProvider extends ChangeNotifier {
       if (loadedDur != null && loadedDur.inSeconds > 0) {
         _duration = loadedDur;
       }
-      await _player!.setSpeed(_playbackRate);
+      await _applySpeedAndPitch();
       if (_crossfadeEnabled) {
         await _player!.setVolume(0.08);
         await _player!.play();
@@ -983,14 +1074,20 @@ class MusicProvider extends ChangeNotifier {
   }
 
   void toggleLike(String id) {
+    Track? likedTrack;
     _tracks = _tracks.map((t) {
       if (t.id != id) return t;
       final nextLiked = !t.likedByMe;
-      return t.copyWith(
+      final updated = t.copyWith(
         likedByMe: nextLiked,
         likes: nextLiked ? t.likes + 1 : max(0, t.likes - 1),
       );
+      if (nextLiked) likedTrack = updated;
+      return updated;
     }).toList();
+    if (likedTrack != null) {
+      onTrackLiked?.call(likedTrack!);
+    }
     _saveLocalState();
     notifyListeners();
   }

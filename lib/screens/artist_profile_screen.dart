@@ -1221,9 +1221,125 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
 
     Widget buildRightEditorialCards() {
       final fCover = decodeDataUrlImage(featuredTrack?.coverImageUrl);
+      final profileEarlyBadges = isMyProfile
+          ? music.earlyBadges
+          : (matchedPublic?.earlyBadges ?? const <EarlyDiscovererBadge>[]);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (profileEarlyBadges.isNotEmpty) ...[
+            OzGlassCard(
+              darkMode: dark,
+              borderRadius: 20,
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.workspace_premium_rounded, size: 15, color: accent),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          isEn ? 'EARLY 50 DISCOVERER' : 'İLK 50 KEŞİFÇİ ROZETLERİ',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.7,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          '${profileEarlyBadges.length}',
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ...profileEarlyBadges.take(6).map((b) {
+                    final matched =
+                        music.tracks.where((tr) => tr.id == b.trackId).firstOrNull;
+                    return InkWell(
+                      onTap: matched == null
+                          ? null
+                          : () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => TrackDetailScreen(track: matched),
+                                ),
+                              ),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 7),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: dark ? const Color(0xFF0B0B0D) : Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: border),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: accent.withValues(alpha: 0.4)),
+                              ),
+                              child: Text(
+                                '#${b.rankAtDiscovery.clamp(1, 50)}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: accent,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    b.trackTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: fg,
+                                    ),
+                                  ),
+                                  Text(
+                                    b.artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 11, color: muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           // ÖNE ÇIKAN PARÇA CAM KARTI (Seçenek 3 Sağ Üst Kart)
           if (featuredTrack != null) ...[
             OzGlassCard(

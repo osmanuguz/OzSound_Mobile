@@ -631,8 +631,10 @@ class _TrackDetailScreenState extends State<TrackDetailScreen> {
                                     context,
                                     title: track.title,
                                     subtitle: track.artist,
-                                    url:
-                                        'https://ozsound.com/?track=${Uri.encodeComponent(track.id)}',
+                                    url: buildShareTrackUrl(
+                                      track.id,
+                                      demoToken: track.demoToken,
+                                    ),
                                     darkMode: dark,
                                   ),
                                 ),
@@ -643,14 +645,20 @@ class _TrackDetailScreenState extends State<TrackDetailScreen> {
                                   onTap: () {
                                     Clipboard.setData(
                                       ClipboardData(
-                                        text:
-                                            'https://ozsound.com/?track=${Uri.encodeComponent(track.id)}',
+                                        text: buildShareTrackUrl(
+                                          track.id,
+                                          demoToken: track.demoToken,
+                                        ),
                                       ),
                                     );
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Parça bağlantısı kopyalandı'),
-                                        duration: Duration(seconds: 1),
+                                      SnackBar(
+                                        content: Text(
+                                          track.isUnlistedDemo
+                                              ? 'Özel demo linki kopyalandı'
+                                              : 'Zengin paylaşım linki kopyalandı',
+                                        ),
+                                        duration: const Duration(seconds: 1),
                                       ),
                                     );
                                   },
@@ -708,9 +716,11 @@ class _TrackDetailScreenState extends State<TrackDetailScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        hasAlbum
-                                            ? (isEn ? 'ALBUM' : 'ALBÜM')
-                                            : (isEn ? 'SINGLE' : 'TEKLİ'),
+                                        track.isUnlistedDemo
+                                            ? (isEn ? 'PRIVATE DEMO' : 'GİZLİ DEMO')
+                                            : hasAlbum
+                                                ? (isEn ? 'ALBUM' : 'ALBÜM')
+                                                : (isEn ? 'SINGLE' : 'TEKLİ'),
                                         style: const TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w800,
@@ -780,6 +790,84 @@ class _TrackDetailScreenState extends State<TrackDetailScreen> {
                               ],
                             ),
                             const SizedBox(height: 18),
+                            if (track.isUnlistedDemo) ...[
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: dark ? const Color(0xFF131316) : Colors.white,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: accent.withValues(alpha: 0.45),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.lock_outline_rounded,
+                                        size: 18, color: accent),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            isEn
+                                                ? 'Private Demo · Timestamped Feedback'
+                                                : 'Gizli Demo · Saniyeli Geri Bildirim',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: fg,
+                                            ),
+                                          ),
+                                          Text(
+                                            isEn
+                                                ? 'Hidden from Discover & Search.'
+                                                : 'Keşfet ve aramalarda gizlidir.',
+                                            style: TextStyle(fontSize: 11, color: muted),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () {
+                                        Clipboard.setData(
+                                          ClipboardData(
+                                            text: buildShareTrackUrl(
+                                              track.id,
+                                              demoToken: track.demoToken,
+                                            ),
+                                          ),
+                                        );
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Özel demo linki kopyalandı'),
+                                            duration: Duration(seconds: 2),
+                                          ),
+                                        );
+                                      },
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: accent,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        minimumSize: Size.zero,
+                                        shape: const StadiumBorder(),
+                                      ),
+                                      child: Text(
+                                        isEn ? 'Copy Link' : 'Linki Kopyala',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                            ],
                             // Aksiyon Barı (Dev #FF5500 Oynat + Karıştır + Beğen + Tekrar Paylaş + İndir + Story)
                             Wrap(
                               spacing: 10,
