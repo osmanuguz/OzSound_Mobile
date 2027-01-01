@@ -218,6 +218,7 @@ class Track {
     this.ownerUid,
     this.isUnlistedDemo = false,
     this.demoToken,
+    this.releaseAtMs,
     this.album,
     this.tags = const [],
     this.story,
@@ -248,6 +249,7 @@ class Track {
   final String? ownerUid;
   final bool isUnlistedDemo;
   final String? demoToken;
+  final int? releaseAtMs;
   final String? album;
   final List<String> tags;
   final String? story;
@@ -267,6 +269,7 @@ class Track {
     bool? hasCloudAudio,
     bool? isUnlistedDemo,
     String? demoToken,
+    int? releaseAtMs,
     String? album,
     List<String>? tags,
     String? story,
@@ -303,6 +306,7 @@ class Track {
       ownerUid: ownerUid,
       isUnlistedDemo: isUnlistedDemo ?? this.isUnlistedDemo,
       demoToken: demoToken ?? this.demoToken,
+      releaseAtMs: releaseAtMs ?? this.releaseAtMs,
       album: album ?? this.album,
       tags: tags ?? this.tags,
       story: story ?? this.story,
@@ -335,6 +339,7 @@ class Track {
         'ownerUid': ownerUid,
         'isUnlistedDemo': isUnlistedDemo,
         'demoToken': demoToken,
+        'releaseAtMs': releaseAtMs,
         'album': album,
         'tags': tags,
         'story': story,
@@ -375,6 +380,7 @@ class Track {
         ownerUid: json['ownerUid']?.toString(),
         isUnlistedDemo: json['isUnlistedDemo'] == true,
         demoToken: json['demoToken']?.toString(),
+        releaseAtMs: (json['releaseAtMs'] as num?)?.toInt(),
         album: json['album']?.toString(),
         tags: (json['tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
         story: json['story']?.toString(),

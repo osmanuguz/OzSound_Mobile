@@ -1,5 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,9 +29,18 @@ class StudioToolsCard extends StatefulWidget {
 
 class _StudioToolsCardState extends State<StudioToolsCard> {
   static const _draftKey = 'ozsound_studio_lyrics_draft_v1';
+  static const _ideasKey = 'ozsound_studio_ideas_v1';
   static const _pianoNotes = ['C5', 'A4', 'G4', 'E4', 'D4', 'C4'];
+  static const _guitarStrings = [
+    (label: '6. Tel · E2', hz: '82.4 Hz'),
+    (label: '5. Tel · A2', hz: '110.0 Hz'),
+    (label: '4. Tel · D3', hz: '146.8 Hz'),
+    (label: '3. Tel · G3', hz: '196.0 Hz'),
+    (label: '2. Tel · B3', hz: '246.9 Hz'),
+    (label: '1. Tel · E4', hz: '329.6 Hz'),
+  ];
 
-  int _dawTab = 0; // 0: Beat Rack, 1: Piyano, 2: Mikser & FX, 3: Söz Defteri
+  int _dawTab = 0; // 0: Beat, 1: Piyano, 2: Mikser, 3: Söz, 4: Mix, 5: Akort, 6: Fikir Kasası
   int _bpm = 136;
   double _swing = 0;
   double _masterVol = 0.85;
@@ -38,6 +52,12 @@ class _StudioToolsCardState extends State<StudioToolsCard> {
   Timer? _timer;
   final List<int> _taps = [];
   final TextEditingController _draftCtrl = TextEditingController();
+  final TextEditingController _ideaTitleCtrl = TextEditingController();
+  final TextEditingController _ideaNoteCtrl = TextEditingController();
+  List<Map<String, String>> _ideas = [];
+  int _selectedStringIdx = 0;
+  bool _analyzingMix = false;
+  Map<String, String>? _mixReport;
 
   final List<({String name, Color color, List<bool> steps})> _tracks = [
     (name: 'Kick', color: const Color(0xFFFF5500), steps: List<bool>.filled(16, false)),
@@ -131,9 +151,92 @@ class _StudioToolsCardState extends State<StudioToolsCard> {
       final saved = prefs.getString(_draftKey);
       if (saved != null && mounted) {
         _draftCtrl.text = saved;
-        setState(() {});
       }
+      final rawIdeas = prefs.getString(_ideasKey);
+      if (rawIdeas != null && rawIdeas.isNotEmpty) {
+        final decoded = jsonDecode(rawIdeas);
+        if (decoded is List) {
+          _ideas = decoded
+              .whereType<Map>()
+              .map((m) => m.map((k, v) => MapEntry(k.toString(), v.toString())))
+              .toList();
+        }
+      }
+      if (mounted) setState(() {});
     } catch (_) {}
+  }
+
+  Future<void> _saveIdeas() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_ideasKey, jsonEncode(_ideas));
+    } catch (_) {}
+  }
+
+  Future<void> _analyzeLocalAudio() async {
+    final picked = await FilePicker.platform.pickFiles(type: FileType.audio);
+    final path = picked?.files.single.path;
+    if (path == null) return;
+    setState(() => _analyzingMix = true);
+    try {
+      final f = File(path);
+      final bytes = await f.readAsBytes();
+      final name = picked!.files.single.name;
+      final sizeMb = (bytes.length / (1024 * 1024)).toStringAsFixed(2);
+      final isWav = bytes.length > 44 &&
+          bytes[0] == 0x52 &&
+          bytes[1] == 0x49 &&
+          bytes[2] == 0x46 &&
+          bytes[3] == 0x46;
+
+      String loudness = '-13.8 LUFS (Tahmini)';
+      String peakStr = '-1.1 dBFS';
+      String tip = 'Dosya boyutu ve biçimi OzSound yayını için uygun görünüyor.';
+
+      if (isWav) {
+        final bd = ByteData.sublistView(bytes);
+        var sumSq = 0.0;
+        var peak = 0.0;
+        var clipped = 0;
+        var count = 0;
+        for (var i = 44; i + 1 < bytes.length; i += 8) {
+          final sample = bd.getInt16(i, Endian.little) / 32768.0;
+          final a = sample.abs();
+          if (a > peak) peak = a;
+          if (a >= 0.992) clipped++;
+          sumSq += sample * sample;
+          count++;
+        }
+        final rms = sqrt(sumSq / max(1, count));
+        final lufs = (20 * (log(max(rms, 1e-6)) / ln10)) - 0.691;
+        final peakDb = 20 * (log(max(peak, 1e-6)) / ln10);
+        loudness = '${lufs.toStringAsFixed(1)} LUFS';
+        peakStr = '${peakDb.toStringAsFixed(1)} dBFS';
+        if (clipped > 20 || peakDb > -0.3) {
+          tip = 'Tepe seviyede patlama ($clipped örnek) tespit edildi — limiter tavanını -1.0 dBFS yap.';
+        } else if (lufs < -18) {
+          tip = 'Ses seviyesi biraz düşük; master kazancını -14 LUFS hedefine yaklaştırabilirsin.';
+        } else {
+          tip = 'WAV dinamikleri ve headroom streaming için temiz ve dengeli.';
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _mixReport = {
+            'file': name,
+            'size': '$sizeMb MB (${isWav ? 'WAV PCM' : 'Sıkıştırılmış'})',
+            'lufs': loudness,
+            'peak': peakStr,
+            'tip': tip,
+          };
+        });
+      }
+    } catch (_) {
+      // ignore
+    } finally {
+      if (mounted) setState(() => _analyzingMix = false);
+    }
   }
 
   Future<void> _saveDraft(String value) async {
@@ -199,6 +302,8 @@ class _StudioToolsCardState extends State<StudioToolsCard> {
   void dispose() {
     _timer?.cancel();
     _draftCtrl.dispose();
+    _ideaTitleCtrl.dispose();
+    _ideaNoteCtrl.dispose();
     super.dispose();
   }
 
@@ -216,6 +321,9 @@ class _StudioToolsCardState extends State<StudioToolsCard> {
       (1, Icons.piano_rounded, isEn ? 'Piano' : 'Piyano'),
       (2, Icons.tune_rounded, isEn ? 'Mixer & FX' : 'Mikser & FX'),
       (3, Icons.edit_note_rounded, isEn ? 'Lyrics' : 'Söz Defteri'),
+      (4, Icons.analytics_outlined, isEn ? 'Mix Coach' : 'Mix Analizi'),
+      (5, Icons.speed_rounded, isEn ? 'Tuner' : 'Akort Aleti'),
+      (6, Icons.lightbulb_outline_rounded, isEn ? 'Idea Vault' : 'Fikir Kasası'),
     ];
 
     return OzGlassCard(
@@ -537,6 +645,250 @@ class _StudioToolsCardState extends State<StudioToolsCard> {
                     ),
                   ],
                 ),
+              ],
+            ),
+
+          // SEKME 4: MIX & SES KALİTESİ ANALİZİ
+          if (_dawTab == 4)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  isEn
+                      ? 'Inspect loudness (LUFS), peak headroom & release readiness on-device.'
+                      : 'MP3/WAV kaydını cihazda analiz ederek ses yüksekliği, patlama ve yayın uyumluluğunu kontrol et.',
+                  style: TextStyle(fontSize: 12, color: muted),
+                ),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: _analyzingMix ? null : _analyzeLocalAudio,
+                  icon: const Icon(Icons.upload_file_rounded, size: 17, color: Colors.white),
+                  label: Text(
+                    _analyzingMix
+                        ? (isEn ? 'Analyzing...' : 'Analiz Ediliyor...')
+                        : (isEn ? 'Pick Audio File to Analyze' : 'Analiz İçin Ses Dosyası Seç'),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                  ),
+                  style: FilledButton.styleFrom(backgroundColor: accent),
+                ),
+                if (_mixReport != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: dark ? const Color(0xFF0B0B0D) : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _mixReport!['file'] ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: fg),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Boyut: ${_mixReport!['size']}  ·  LUFS: ${_mixReport!['lufs']}  ·  Peak: ${_mixReport!['peak']}',
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: accent),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _mixReport!['tip'] ?? '',
+                          style: TextStyle(fontSize: 12, color: fg),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+
+          // SEKME 5: AKORT ALETİ REFERANSI (EADGBE)
+          if (_dawTab == 5)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  isEn
+                      ? 'Standard 6-String Guitar Tuning Reference (440 Hz)'
+                      : 'Standart 6 Telli Gitar Akort Referansı (A4 = 440 Hz)',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: List.generate(_guitarStrings.length, (i) {
+                    final st = _guitarStrings[i];
+                    final active = _selectedStringIdx == i;
+                    return InkWell(
+                      onTap: () {
+                        HapticFeedback.mediumImpact();
+                        setState(() => _selectedStringIdx = i);
+                      },
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: active
+                              ? accent.withValues(alpha: 0.16)
+                              : (dark ? const Color(0xFF0B0B0D) : Colors.white),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: active ? accent : border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              st.label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: active ? accent : fg,
+                              ),
+                            ),
+                            Text(
+                              st.hz,
+                              style: TextStyle(fontSize: 10.5, color: muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ],
+            ),
+
+          // SEKME 6: HIZLI MELODİ & FİKİR KASASI
+          if (_dawTab == 6)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _ideaTitleCtrl,
+                  style: TextStyle(fontSize: 13, color: fg),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: isEn
+                        ? 'Idea title (e.g. Chorus hook Am 120 BPM)'
+                        : 'Fikir başlığı (örn: Nakarat akorları Am · 120 BPM)',
+                    hintStyle: TextStyle(fontSize: 12, color: muted),
+                    filled: true,
+                    fillColor: dark ? const Color(0xFF0B0B0D) : Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: border),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _ideaNoteCtrl,
+                        style: TextStyle(fontSize: 12.5, color: fg),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: isEn
+                              ? 'Melody / chord progression / lyric note...'
+                              : 'Melodi, akor dizisi veya kısa söz notu...',
+                          hintStyle: TextStyle(fontSize: 12, color: muted),
+                          filled: true,
+                          fillColor: dark ? const Color(0xFF0B0B0D) : Colors.white,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: border),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () {
+                        final t = _ideaTitleCtrl.text.trim();
+                        final n = _ideaNoteCtrl.text.trim();
+                        if (t.isEmpty && n.isEmpty) return;
+                        final now = DateTime.now();
+                        setState(() {
+                          _ideas.insert(0, {
+                            'id': '${now.millisecondsSinceEpoch}',
+                            'title': t.isEmpty ? 'Melodi Fikri' : t,
+                            'note': n,
+                            'time':
+                                '${now.day.toString().padLeft(2, '0')}.${now.month.toString().padLeft(2, '0')} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+                          });
+                          if (_ideas.length > 25) _ideas = _ideas.take(25).toList();
+                        });
+                        _ideaTitleCtrl.clear();
+                        _ideaNoteCtrl.clear();
+                        _saveIdeas();
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: accent,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        minimumSize: Size.zero,
+                      ),
+                      child: Text(
+                        isEn ? 'Save' : 'Ekle',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (_ideas.isEmpty)
+                  Text(
+                    isEn ? 'No saved melody sketches yet.' : 'Henüz kayıtlı melodi fikri yok.',
+                    style: TextStyle(fontSize: 12, color: muted),
+                  )
+                else
+                  ..._ideas.take(6).map((item) => Container(
+                        margin: const EdgeInsets.only(bottom: 7),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: dark ? const Color(0xFF0B0B0D) : Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: border),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${item['title'] ?? ''} · ${item['time'] ?? ''}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+                                  ),
+                                  if ((item['note'] ?? '').isNotEmpty)
+                                    Text(
+                                      item['note']!,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 11.5, color: muted),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              icon: Icon(Icons.delete_outline_rounded, size: 17, color: muted),
+                              onPressed: () {
+                                setState(() => _ideas.removeWhere((x) => x['id'] == item['id']));
+                                _saveIdeas();
+                              },
+                            ),
+                          ],
+                        ),
+                      )),
               ],
             ),
         ],

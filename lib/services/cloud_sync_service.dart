@@ -288,11 +288,35 @@ class CloudSyncService extends ChangeNotifier {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _followsSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _directChatsSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _repostsSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _preSavesSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _broadcastsSub;
   List<PublicAccountProfile> _publicProfiles = const [];
   List<CloudFollowEvent> _followEvents = const [];
   List<DirectChatThread> _directChats = const [];
   List<Map<String, dynamic>> _communityReposts = const [];
+  List<Map<String, dynamic>> _preSaves = const [];
+  List<Map<String, dynamic>> _artistBroadcasts = const [];
   List<Map<String, dynamic>> get communityReposts => _communityReposts;
+  List<Map<String, dynamic>> get preSaves => _preSaves;
+  List<Map<String, dynamic>> get artistBroadcasts => _artistBroadcasts;
+
+  int preSaveCount(String trackId) =>
+      _preSaves.where((p) => (p['trackId'] ?? '').toString() == trackId).length;
+
+  bool isPreSaved(String trackId) {
+    final uid = _user?.uid;
+    if (uid == null) return false;
+    return _preSaves.any(
+      (p) => (p['trackId'] ?? '').toString() == trackId && (p['uid'] ?? '').toString() == uid,
+    );
+  }
+
+  List<Map<String, dynamic>> broadcastsForArtist(String artistName) {
+    final key = normalizeArtistKey(artistName);
+    return _artistBroadcasts
+        .where((b) => (b['artistKey'] ?? '').toString() == key)
+        .toList();
+  }
   final Set<String> _cloudTrackIds = {};
   final Set<String> _backfilledTrackIds = {};
   final Set<String> _autoSyncedLyricIds = {};
@@ -898,6 +922,30 @@ class CloudSyncService extends ChangeNotifier {
       onError: (Object e) => debugPrint('Community reposts dinleme uyarısı: $e'),
     );
 
+    _preSavesSub = FirebaseFirestore.instance
+        .collection('pre_saves')
+        .snapshots()
+        .listen(
+      (snap) {
+        _preSaves = snap.docs.map((doc) => {'id': doc.id, ...doc.data()}).toList();
+        notifyListeners();
+      },
+      onError: (Object e) => debugPrint('Pre-Saves dinleme uyarısı: $e'),
+    );
+
+    _broadcastsSub = FirebaseFirestore.instance
+        .collection('artist_broadcasts')
+        .orderBy('createdAtMs', descending: true)
+        .limit(60)
+        .snapshots()
+        .listen(
+      (snap) {
+        _artistBroadcasts = snap.docs.map((doc) => {'id': doc.id, ...doc.data()}).toList();
+        notifyListeners();
+      },
+      onError: (Object e) => debugPrint('Sanatçı duyuruları dinleme uyarısı: $e'),
+    );
+
     _followsSub = FirebaseFirestore.instance
         .collection('artist_follows')
         .snapshots()
@@ -999,6 +1047,9 @@ class CloudSyncService extends ChangeNotifier {
             isUnlistedDemo: d['isUnlistedDemo'] == true,
             demoToken: (d['demoToken']?.toString().isNotEmpty ?? false)
                 ? d['demoToken'].toString()
+                : null,
+            releaseAtMs: ((d['releaseAtMs'] as num?)?.toInt() ?? 0) > 0
+                ? (d['releaseAtMs'] as num).toInt()
                 : null,
           );
         }).toList();
@@ -1172,6 +1223,7 @@ class CloudSyncService extends ChangeNotifier {
       'moderationReason': '',
       'isUnlistedDemo': finalTrack.isUnlistedDemo,
       'demoToken': finalTrack.isUnlistedDemo ? (finalTrack.demoToken ?? '') : '',
+      'releaseAtMs': finalTrack.releaseAtMs ?? 0,
       'uid': _user!.uid,
       'createdAt': finalTrack.createdAt,
       'createdAtMs': DateTime.now().millisecondsSinceEpoch,
@@ -1556,6 +1608,130 @@ class CloudSyncService extends ChangeNotifier {
     );
   }
 
+  Future<void> suggestTrackToListeningRoom({
+    required String code,
+    required Track track,
+    required String addedBy,
+  }) async {
+    final u = _user;
+    if (!_firebaseAvailable || u == null) return;
+    final normCode = normalizeRoomCode(code);
+    if (normCode.isEmpty) return;
+    final ref = FirebaseFirestore.instance.collection('listening_rooms').doc(normCode);
+    final snap = await ref.get();
+    if (!snap.exists) return;
+    final existing = ((snap.data()?['queueSuggestions'] as List<dynamic>?) ?? <dynamic>[])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final idx = existing.indexWhere((s) => (s['trackId'] ?? '').toString() == track.id);
+    if (idx >= 0) {
+      final votes = ((existing[idx]['votes'] as List<dynamic>?) ?? const []).map((e) => e.toString()).toList();
+      if (!votes.contains(u.uid)) votes.add(u.uid);
+      existing[idx]['votes'] = votes;
+    } else {
+      final trimmed = existing.length >= 15 ? existing.sublist(existing.length - 14) : existing;
+      trimmed.add({
+        'id': 'sug-${DateTime.now().millisecondsSinceEpoch}',
+        'trackId': track.id,
+        'title': track.title,
+        'artist': track.artist,
+        'addedBy': addedBy.trim().isEmpty ? 'Dinleyici' : addedBy.trim(),
+        'votes': [u.uid],
+      });
+      await ref.set(
+        {'queueSuggestions': trimmed, 'updatedAtMs': DateTime.now().millisecondsSinceEpoch},
+        SetOptions(merge: true),
+      );
+      return;
+    }
+    await ref.set(
+      {'queueSuggestions': existing, 'updatedAtMs': DateTime.now().millisecondsSinceEpoch},
+      SetOptions(merge: true),
+    );
+  }
+
+  Future<void> voteListeningRoomSuggestion({
+    required String code,
+    required String suggestionId,
+  }) async {
+    final u = _user;
+    if (!_firebaseAvailable || u == null) return;
+    final normCode = normalizeRoomCode(code);
+    if (normCode.isEmpty) return;
+    final ref = FirebaseFirestore.instance.collection('listening_rooms').doc(normCode);
+    final snap = await ref.get();
+    if (!snap.exists) return;
+    final existing = ((snap.data()?['queueSuggestions'] as List<dynamic>?) ?? <dynamic>[])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    for (final s in existing) {
+      if ((s['id'] ?? '').toString() == suggestionId) {
+        final votes = ((s['votes'] as List<dynamic>?) ?? const []).map((e) => e.toString()).toList();
+        if (votes.contains(u.uid)) {
+          votes.remove(u.uid);
+        } else {
+          votes.add(u.uid);
+        }
+        s['votes'] = votes;
+      }
+    }
+    await ref.set(
+      {'queueSuggestions': existing, 'updatedAtMs': DateTime.now().millisecondsSinceEpoch},
+      SetOptions(merge: true),
+    );
+  }
+
+  Future<void> removeListeningRoomSuggestion({
+    required String code,
+    required String suggestionId,
+  }) async {
+    if (!_firebaseAvailable || _user == null) return;
+    final normCode = normalizeRoomCode(code);
+    if (normCode.isEmpty) return;
+    final ref = FirebaseFirestore.instance.collection('listening_rooms').doc(normCode);
+    final snap = await ref.get();
+    if (!snap.exists) return;
+    final existing = ((snap.data()?['queueSuggestions'] as List<dynamic>?) ?? <dynamic>[])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((s) => (s['id'] ?? '').toString() != suggestionId)
+        .toList();
+    await ref.set(
+      {'queueSuggestions': existing, 'updatedAtMs': DateTime.now().millisecondsSinceEpoch},
+      SetOptions(merge: true),
+    );
+  }
+
+  Future<void> sendListeningRoomReaction({
+    required String code,
+    required String author,
+    required String kind,
+  }) async {
+    if (!_firebaseAvailable || _user == null) return;
+    final normCode = normalizeRoomCode(code);
+    if (normCode.isEmpty) return;
+    final ref = FirebaseFirestore.instance.collection('listening_rooms').doc(normCode);
+    final snap = await ref.get();
+    if (!snap.exists) return;
+    final existing = (snap.data()?['reactions'] as List<dynamic>?) ?? <dynamic>[];
+    final trimmed = existing.length >= 20 ? existing.sublist(existing.length - 19) : existing;
+    final next = [
+      ...trimmed,
+      {
+        'id': 'rx-${DateTime.now().millisecondsSinceEpoch}',
+        'kind': kind,
+        'author': author.trim().isEmpty ? 'Dinleyici' : author.trim(),
+        'atMs': DateTime.now().millisecondsSinceEpoch,
+      },
+    ];
+    await ref.set(
+      {'reactions': next, 'updatedAtMs': DateTime.now().millisecondsSinceEpoch},
+      SetOptions(merge: true),
+    );
+  }
+
   // --- Herkese Açık Profil, Takip ve Dinleyiciler Arası Mesajlaşma (DM) ---
 
   void _subscribeDirectChats(String uid) {
@@ -1900,6 +2076,63 @@ class CloudSyncService extends ChangeNotifier {
     }
   }
 
+  Future<String?> togglePreSave(Track track) async {
+    final u = _user;
+    if (!_firebaseAvailable || u == null) {
+      return 'Pre-Save için önce giriş yapmalısın.';
+    }
+    final docId = '${track.id}__${u.uid}';
+    final ref = FirebaseFirestore.instance.collection('pre_saves').doc(docId);
+    try {
+      if (isPreSaved(track.id)) {
+        await ref.delete();
+      } else {
+        await ref.set({
+          'trackId': track.id,
+          'uid': u.uid,
+          'trackTitle': track.title,
+          'artist': track.artist,
+          'releaseAtMs': track.releaseAtMs ?? DateTime.now().millisecondsSinceEpoch,
+          'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+        });
+      }
+      return null;
+    } catch (e) {
+      return 'Pre-Save kaydedilemedi: $e';
+    }
+  }
+
+  Future<String?> publishArtistBroadcast({
+    required String artistName,
+    required String text,
+  }) async {
+    final u = _user;
+    if (!_firebaseAvailable || u == null) {
+      return 'Duyuru paylaşmak için önce giriş yapmalısın.';
+    }
+    final clean = text.trim();
+    if (clean.isEmpty) return 'Duyuru metni boş olamaz.';
+    try {
+      await FirebaseFirestore.instance.collection('artist_broadcasts').add({
+        'uid': u.uid,
+        'artistName': artistName.trim(),
+        'artistKey': normalizeArtistKey(artistName),
+        'text': clean.length > 300 ? clean.substring(0, 300) : clean,
+        'createdAtMs': DateTime.now().millisecondsSinceEpoch,
+      });
+      return null;
+    } catch (e) {
+      return 'Duyuru gönderilemedi: $e';
+    }
+  }
+
+  Future<void> deleteArtistBroadcast(String id) async {
+    if (!_firebaseAvailable || _user == null) return;
+    try {
+      await FirebaseFirestore.instance.collection('artist_broadcasts').doc(id).delete();
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     _debounceTimer?.cancel();
@@ -1912,6 +2145,8 @@ class CloudSyncService extends ChangeNotifier {
     _followsSub?.cancel();
     _directChatsSub?.cancel();
     _repostsSub?.cancel();
+    _preSavesSub?.cancel();
+    _broadcastsSub?.cancel();
     super.dispose();
   }
 }

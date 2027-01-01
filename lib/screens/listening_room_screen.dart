@@ -221,6 +221,26 @@ class _ListeningRoomScreenState extends State<ListeningRoomScreen> {
             ?.whereType<Map>()
             .toList() ??
         const <Map>[];
+    final suggestions = ((_roomData?['queueSuggestions'] as List<dynamic>?)
+                ?.whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList() ??
+            <Map<String, dynamic>>[])
+      ..sort((a, b) {
+        final va = (a['votes'] as List?)?.length ?? 0;
+        final vb = (b['votes'] as List?)?.length ?? 0;
+        return vb.compareTo(va);
+      });
+    final reactions = ((_roomData?['reactions'] as List<dynamic>?)
+                ?.whereType<Map>()
+                .toList() ??
+            const <Map>[])
+        .reversed
+        .take(4)
+        .toList();
+    final myAuthorName = (music.myProfile['displayName']?.trim().isNotEmpty == true)
+        ? music.myProfile['displayName']!.trim()
+        : (cloud.user?.displayName ?? 'Dinleyici');
 
     return Scaffold(
       backgroundColor: bg,
@@ -403,6 +423,246 @@ class _ListeningRoomScreenState extends State<ListeningRoomScreen> {
                         ),
                     ],
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            // Canlı Oda Tepki Barı
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: surface,
+                border: Border.all(color: border),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final rx in const [
+                        (kind: 'fire', icon: Icons.local_fire_department_rounded, label: 'Alev'),
+                        (kind: 'heart', icon: Icons.favorite_rounded, label: 'Kalp'),
+                        (kind: 'music', icon: Icons.music_note_rounded, label: 'Ritim'),
+                        (kind: 'clap', icon: Icons.auto_awesome_rounded, label: 'Alkış'),
+                      ])
+                        OutlinedButton.icon(
+                          onPressed: cloud.user == null || _roomCode == null
+                              ? null
+                              : () => cloud.sendListeningRoomReaction(
+                                    code: _roomCode!,
+                                    author: myAuthorName,
+                                    kind: rx.kind,
+                                  ),
+                          icon: Icon(rx.icon, size: 15, color: const Color(0xFFFF5500)),
+                          label: Text(rx.label, style: TextStyle(fontSize: 11.5, color: fg)),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: border),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            minimumSize: Size.zero,
+                            shape: const StadiumBorder(),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (reactions.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: reactions.map((r) {
+                        final kind = (r['kind'] ?? 'fire').toString();
+                        final rIcon = kind == 'heart'
+                            ? Icons.favorite_rounded
+                            : kind == 'music'
+                                ? Icons.music_note_rounded
+                                : kind == 'clap'
+                                    ? Icons.auto_awesome_rounded
+                                    : Icons.local_fire_department_rounded;
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF5500).withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(rIcon, size: 12, color: const Color(0xFFFF5500)),
+                              const SizedBox(width: 4),
+                              Text(
+                                (r['author'] ?? '').toString().split(' ').first,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFFF5500),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            // Ortak Sıra (Jukebox) & Oylama
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: surface,
+                border: Border.all(color: border),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.queue_music_rounded, size: 16, color: Color(0xFFFF5500)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'ORTAK SIRA · JUKEBOX (${suggestions.length})',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            color: muted,
+                          ),
+                        ),
+                      ),
+                      if (cloud.user != null && _roomCode != null)
+                        TextButton.icon(
+                          onPressed: () {
+                            final pool = music.filteredTracks;
+                            showModalBottomSheet<void>(
+                              context: context,
+                              backgroundColor: surface,
+                              builder: (ctx) => ListView.builder(
+                                padding: const EdgeInsets.all(12),
+                                itemCount: pool.length,
+                                itemBuilder: (_, i) {
+                                  final tr = pool[i];
+                                  return ListTile(
+                                    title: Text(tr.title, style: TextStyle(fontSize: 13, color: fg)),
+                                    subtitle: Text(tr.artist, style: TextStyle(fontSize: 11, color: muted)),
+                                    trailing: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFFFF5500)),
+                                    onTap: () {
+                                      Navigator.of(ctx).pop();
+                                      cloud.suggestTrackToListeningRoom(
+                                        code: _roomCode!,
+                                        track: tr,
+                                        addedBy: myAuthorName,
+                                      );
+                                    },
+                                  );
+                                },
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.add_rounded, size: 15, color: Color(0xFFFF5500)),
+                          label: const Text(
+                            'Parça Öner',
+                            style: TextStyle(fontSize: 11.5, color: Color(0xFFFF5500)),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (suggestions.isEmpty)
+                    Text(
+                      'Ortak sırada henüz öneri yok. Parça önerip oylayabilirsin.',
+                      style: TextStyle(fontSize: 12, color: muted),
+                    )
+                  else
+                    ...suggestions.asMap().entries.map((entry) {
+                      final idx = entry.key;
+                      final s = entry.value;
+                      final votes = ((s['votes'] as List?) ?? const []).map((e) => e.toString()).toList();
+                      final voted = cloud.user != null && votes.contains(cloud.user!.uid);
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '#${idx + 1} · ${(s['title'] ?? '').toString()}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg),
+                                  ),
+                                  Text(
+                                    '${(s['artist'] ?? '').toString()} · öneren: ${(s['addedBy'] ?? '').toString()}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 11, color: muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: cloud.user == null || _roomCode == null
+                                  ? null
+                                  : () => cloud.voteListeningRoomSuggestion(
+                                        code: _roomCode!,
+                                        suggestionId: (s['id'] ?? '').toString(),
+                                      ),
+                              icon: Icon(
+                                Icons.thumb_up_alt_rounded,
+                                size: 13,
+                                color: voted ? const Color(0xFFFF5500) : muted,
+                              ),
+                              label: Text(
+                                '${votes.length}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: voted ? const Color(0xFFFF5500) : fg,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(color: voted ? const Color(0xFFFF5500) : border),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                minimumSize: Size.zero,
+                                shape: const StadiumBorder(),
+                              ),
+                            ),
+                            if (isHost && _roomCode != null) ...[
+                              const SizedBox(width: 6),
+                              InkWell(
+                                onTap: () async {
+                                  final tid = (s['trackId'] ?? '').toString();
+                                  if (tid.isNotEmpty) {
+                                    await music.playTrack(tid);
+                                  }
+                                  await cloud.removeListeningRoomSuggestion(
+                                    code: _roomCode!,
+                                    suggestionId: (s['id'] ?? '').toString(),
+                                  );
+                                },
+                                borderRadius: BorderRadius.circular(99),
+                                child: Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFFF5500),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.play_arrow_rounded, size: 18, color: Colors.white),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    }),
                 ],
               ),
             ),

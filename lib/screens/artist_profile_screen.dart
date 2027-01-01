@@ -53,6 +53,14 @@ class ArtistProfileScreen extends StatefulWidget {
 
 class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
   late String _activeTab = widget.initialTab ?? ''; // 'tracks' | 'playlists' | 'reposts' | 'about'
+  final _broadcastCtrl = TextEditingController();
+  bool _sendingBroadcast = false;
+
+  @override
+  void dispose() {
+    _broadcastCtrl.dispose();
+    super.dispose();
+  }
 
   void _openEditSheet(
     BuildContext context,
@@ -1224,9 +1232,352 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
       final profileEarlyBadges = isMyProfile
           ? music.earlyBadges
           : (matchedPublic?.earlyBadges ?? const <EarlyDiscovererBadge>[]);
+      final artistUpcoming = music.upcomingTracks
+          .where((t) => t.artist.trim().toLowerCase() == artistLower)
+          .toList();
+      final artistBroadcasts = cloud.broadcastsForArtist(artist);
+
+      // En Büyük Destekçiler (yorum + repost + ilk 50 rozet puanı)
+      final supporterScores = <String, ({int score, String detail})>{};
+      void bumpSupporter(String name, int pts, String tag) {
+        final clean = name.trim();
+        if (clean.isEmpty || clean.toLowerCase() == artistLower) return;
+        final prev = supporterScores[clean];
+        supporterScores[clean] = (
+          score: (prev?.score ?? 0) + pts,
+          detail: prev == null ? tag : (prev.detail.contains(tag) ? prev.detail : '${prev.detail} · $tag'),
+        );
+      }
+
+      final artistTrackIds = artistTracks.map((t) => t.id).toSet();
+      for (final tr in artistTracks) {
+        for (final c in tr.comments) {
+          bumpSupporter(c.author, 2, isEn ? 'Comment' : 'Yorum');
+        }
+      }
+      for (final rp in cloud.communityReposts) {
+        if (artistTrackIds.contains((rp['trackId'] ?? '').toString())) {
+          bumpSupporter((rp['authorName'] ?? '').toString(), 4, isEn ? 'Repost' : 'Paylaşım');
+        }
+      }
+      for (final p in cloud.publicProfiles) {
+        final count = p.earlyBadges
+            .where((b) => b.artist.trim().toLowerCase() == artistLower)
+            .length;
+        if (count > 0) {
+          bumpSupporter(p.displayName, 5 * count, isEn ? 'Early 50' : 'İlk 50 Keşifçi');
+        }
+      }
+      final topSupporters = supporterScores.entries.toList()
+        ..sort((a, b) => b.value.score.compareTo(a.value.score));
+
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (artistUpcoming.isNotEmpty) ...[
+            OzGlassCard(
+              darkMode: dark,
+              borderRadius: 20,
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.schedule_send_rounded, size: 15, color: accent),
+                      const SizedBox(width: 6),
+                      Text(
+                        isEn ? 'COMING SOON · PRE-SAVE' : 'YAKINDA ÇIKIYOR · PRE-SAVE',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.7,
+                          color: accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ...artistUpcoming.map((up) {
+                    final saved = cloud.isPreSaved(up.id);
+                    final cnt = cloud.preSaveCount(up.id);
+                    final diffMs = ((up.releaseAtMs ?? 0) - DateTime.now().millisecondsSinceEpoch)
+                        .clamp(0, 999999999999);
+                    final d = diffMs ~/ 86400000;
+                    final h = (diffMs % 86400000) ~/ 3600000;
+                    final m = (diffMs % 3600000) ~/ 60000;
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: dark ? const Color(0xFF0B0B0D) : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: border),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  up.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg),
+                                ),
+                                Text(
+                                  '${d > 0 ? '${d}g ' : ''}${h}s ${m}dk · $cnt Pre-Save',
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: accent),
+                                ),
+                              ],
+                            ),
+                          ),
+                          FilledButton(
+                            onPressed: () async {
+                              final err = await cloud.togglePreSave(up);
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    err ?? (saved ? 'Pre-Save kaldırıldı' : 'Pre-Save kaydedildi!'),
+                                  ),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                            },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: saved ? accent.withValues(alpha: 0.16) : accent,
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              minimumSize: Size.zero,
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Text(
+                              saved ? 'Kaydedildi' : 'Pre-Save',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: saved ? accent : Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (!isListenerProfile && (artistBroadcasts.isNotEmpty || canEdit)) ...[
+            OzGlassCard(
+              darkMode: dark,
+              borderRadius: 20,
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.campaign_rounded, size: 16, color: accent),
+                      const SizedBox(width: 6),
+                      Text(
+                        isEn ? 'BACKSTAGE BROADCASTS' : 'SAHNE ARKASI DUYURU KANALI',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.7,
+                          color: accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (canEdit) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _broadcastCtrl,
+                            maxLength: 280,
+                            style: TextStyle(fontSize: 12.5, color: fg),
+                            decoration: InputDecoration(
+                              counterText: '',
+                              isDense: true,
+                              hintText: isEn
+                                  ? 'Send a short note to followers...'
+                                  : 'Takipçilerine duyuru bırak...',
+                              hintStyle: TextStyle(fontSize: 12, color: muted),
+                              filled: true,
+                              fillColor: dark ? const Color(0xFF0B0B0D) : Colors.white,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: border),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: _sendingBroadcast
+                              ? null
+                              : () async {
+                                  final txt = _broadcastCtrl.text.trim();
+                                  if (txt.isEmpty) return;
+                                  setState(() => _sendingBroadcast = true);
+                                  final err = await cloud.publishArtistBroadcast(
+                                    artistName: artist,
+                                    text: txt,
+                                  );
+                                  if (mounted) {
+                                    setState(() => _sendingBroadcast = false);
+                                    if (err == null) _broadcastCtrl.clear();
+                                  }
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(err ?? 'Sahne arkası duyurun paylaşıldı!'),
+                                    ),
+                                  );
+                                },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: accent,
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                            minimumSize: Size.zero,
+                          ),
+                          child: const Icon(Icons.send_rounded, size: 16, color: Colors.white),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  if (artistBroadcasts.isEmpty)
+                    Text(
+                      isEn ? 'No announcements yet.' : 'Henüz duyuru paylaşılmamış.',
+                      style: TextStyle(fontSize: 12, color: muted),
+                    )
+                  else
+                    ...artistBroadcasts.take(4).map((bc) {
+                      final canDel = cloud.isAdmin ||
+                          (cloudUser != null && (bc['uid'] ?? '').toString() == cloudUser.uid);
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 7),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: dark ? const Color(0xFF0B0B0D) : Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: border),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                (bc['text'] ?? '').toString(),
+                                style: TextStyle(fontSize: 12.5, color: fg),
+                              ),
+                            ),
+                            if (canDel)
+                              IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                icon: Icon(Icons.delete_outline_rounded, size: 16, color: muted),
+                                onPressed: () =>
+                                    cloud.deleteArtistBroadcast((bc['id'] ?? '').toString()),
+                              ),
+                          ],
+                        ),
+                      );
+                    }),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (!isListenerProfile && topSupporters.isNotEmpty) ...[
+            OzGlassCard(
+              darkMode: dark,
+              borderRadius: 20,
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.emoji_events_rounded, size: 15, color: accent),
+                      const SizedBox(width: 6),
+                      Text(
+                        isEn ? 'TOP SUPPORTERS' : 'EN BÜYÜK DESTEKÇİLER',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.7,
+                          color: accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ...topSupporters.take(3).toList().asMap().entries.map((entry) {
+                    final idx = entry.key;
+                    final sup = entry.value;
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 7),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: dark ? const Color(0xFF0B0B0D) : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: border),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 24,
+                            height: 24,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: idx == 0 ? accent : border,
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: Text(
+                              '#${idx + 1}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: idx == 0 ? Colors.white : fg,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  sup.key,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: fg),
+                                ),
+                                Text(
+                                  sup.value.detail,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 10.5, color: muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (profileEarlyBadges.isNotEmpty) ...[
             OzGlassCard(
               darkMode: dark,

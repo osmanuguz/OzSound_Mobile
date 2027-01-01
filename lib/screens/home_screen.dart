@@ -28,6 +28,7 @@ import 'collab_board_screen.dart';
 import 'direct_messages_screen.dart';
 import 'edit_track_sheet.dart';
 import 'listening_room_screen.dart';
+import 'music_dna_screen.dart';
 import 'music_quiz_screen.dart';
 import 'now_playing_sheet.dart';
 import 'open_mic_screen.dart';
@@ -1262,6 +1263,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               );
                               break;
+                            case 'music_dna':
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const MusicDnaScreen(),
+                                ),
+                              );
+                              break;
                             case 'openmic':
                               Navigator.of(context).push(
                                 MaterialPageRoute<void>(
@@ -1365,6 +1373,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                 const SizedBox(width: 10),
                                 Text(
                                   music.lang == 'en' ? '5-Second Quiz' : '5 Saniyede Bil',
+                                  style: TextStyle(fontSize: 13, color: fg),
+                                ),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'music_dna',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.auto_awesome_rounded,
+                                    size: 18, color: Color(0xFFFF5500)),
+                                const SizedBox(width: 10),
+                                Text(
+                                  music.lang == 'en' ? 'Music DNA' : "Müzik DNA'n",
                                   style: TextStyle(fontSize: 13, color: fg),
                                 ),
                               ],
@@ -4568,6 +4590,12 @@ class _HomeScreenState extends State<HomeScreen> {
             label: isEn ? '5s Quiz' : '5 Sn Quiz',
             active: false,
             onTap: () => _openPage(const MusicQuizScreen()),
+          ),
+          navItem(
+            icon: Icons.auto_awesome_rounded,
+            label: isEn ? 'Music DNA' : 'Müzik DNA',
+            active: false,
+            onTap: () => _openPage(const MusicDnaScreen()),
           ),
           navItem(
             icon: Icons.radio_rounded,

@@ -270,11 +270,23 @@ class MusicProvider extends ChangeNotifier {
     return null;
   }
 
+  List<Track> get upcomingTracks {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final list = _tracks
+        .where((t) =>
+            !t.isUnlistedDemo && t.releaseAtMs != null && t.releaseAtMs! > nowMs)
+        .toList()
+      ..sort((a, b) => (a.releaseAtMs ?? 0).compareTo(b.releaseAtMs ?? 0));
+    return list;
+  }
+
   List<Track> get filteredTracks {
     final q = _searchQuery.trim().toLowerCase();
     final tagRe = RegExp(r'\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]');
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
     final list = _tracks.where((t) {
       if (t.isUnlistedDemo) return false;
+      if (t.releaseAtMs != null && t.releaseAtMs! > nowMs) return false;
       if (_onlyFollowing && !_followedArtists.contains(t.artist)) return false;
       if (_selectedTag != null && !t.tags.contains(_selectedTag)) return false;
       if (_selectedArtist != null && t.artist != _selectedArtist) return false;

@@ -23,12 +23,14 @@ class _LyricQuoteSheetState extends State<LyricQuoteSheet> {
   late final List<String> _lines;
   final List<int> _selected = [];
   int _themeIdx = 0;
+  bool _storyRatio = false;
   bool _sharing = false;
 
   static const _themes = [
-    (label: 'Koyu', bg1: Color(0xFF141414), bg2: Color(0xFF090909), fg: Colors.white, muted: Color(0xFFA3A3A3)),
-    (label: 'Turuncu', bg1: Color(0xFF2A1208), bg2: Color(0xFF0E0907), fg: Colors.white, muted: Color(0xFFD6A894)),
-    (label: 'Açık', bg1: Color(0xFFF5F5F4), bg2: Color(0xFFE7E5E4), fg: Color(0xFF171717), muted: Color(0xFF525252)),
+    (label: 'Obsidyen', bg1: Color(0xFF141418), bg2: Color(0xFF09090B), fg: Colors.white, muted: Color(0xFFA1A1AA)),
+    (label: 'Turuncu', bg1: Color(0xFF351508), bg2: Color(0xFF0E0907), fg: Colors.white, muted: Color(0xFFD6A894)),
+    (label: 'Kağıt', bg1: Color(0xFFFAFAFA), bg2: Color(0xFFE5E5E5), fg: Color(0xFF171717), muted: Color(0xFF52525B)),
+    (label: 'Gece', bg1: Color(0xFF111827), bg2: Color(0xFF070A12), fg: Color(0xFFF8FAFC), muted: Color(0xFF94A3B8)),
   ];
 
   @override
@@ -127,12 +129,36 @@ class _LyricQuoteSheetState extends State<LyricQuoteSheet> {
                 );
               }),
             ),
-            const SizedBox(height: 14),
-            // Yakalanabilir 4:5 Kart
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ChoiceChip(
+                  label: const Text('4:5 Post', style: TextStyle(fontSize: 11)),
+                  selected: !_storyRatio,
+                  onSelected: (_) => setState(() => _storyRatio = false),
+                  selectedColor: const Color(0xFFFF5500),
+                  backgroundColor: const Color(0xFF171717),
+                  labelStyle: TextStyle(color: !_storyRatio ? Colors.white : const Color(0xFFA3A3A3)),
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('9:16 Story', style: TextStyle(fontSize: 11)),
+                  selected: _storyRatio,
+                  onSelected: (_) => setState(() => _storyRatio = true),
+                  selectedColor: const Color(0xFFFF5500),
+                  backgroundColor: const Color(0xFF171717),
+                  labelStyle: TextStyle(color: _storyRatio ? Colors.white : const Color(0xFFA3A3A3)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // Yakalanabilir 4:5 veya 9:16 Kart
             RepaintBoundary(
               key: _cardKey,
               child: Container(
                 width: 300,
+                constraints: BoxConstraints(minHeight: _storyRatio ? 460 : 340),
                 padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -227,7 +253,12 @@ class _LyricQuoteSheetState extends State<LyricQuoteSheet> {
                         const SizedBox(width: 6),
                         Text(
                           'OzSound',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.muted),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: theme.fg),
+                        ),
+                        const Spacer(),
+                        Text(
+                          'ozsound.com',
+                          style: TextStyle(fontSize: 10.5, color: theme.muted),
                         ),
                       ],
                     ),

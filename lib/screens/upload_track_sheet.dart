@@ -29,6 +29,8 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
   bool _submitting = false;
   bool _useAiSync = true;
   bool _isUnlistedDemo = false;
+  bool _isScheduledRelease = false;
+  DateTime? _releaseDateTime;
   String _prepStatus = '';
   String? _prepError;
 
@@ -368,6 +370,13 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
         ? 'dm${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}${Random().nextInt(9999)}'
         : null;
 
+    final validReleaseAtMs = (!_isUnlistedDemo &&
+            _isScheduledRelease &&
+            _releaseDateTime != null &&
+            _releaseDateTime!.isAfter(DateTime.now().add(const Duration(minutes: 1))))
+        ? _releaseDateTime!.millisecondsSinceEpoch
+        : null;
+
     final track = Track(
       id: 'user-${DateTime.now().millisecondsSinceEpoch}',
       title: title,
@@ -390,6 +399,7 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
       ownerUid: cloud.user?.uid,
       isUnlistedDemo: _isUnlistedDemo,
       demoToken: demoToken,
+      releaseAtMs: validReleaseAtMs,
     );
 
     final messenger = ScaffoldMessenger.of(context);
@@ -671,9 +681,96 @@ class _UploadTrackSheetState extends State<UploadTrackSheet> {
                     style: TextStyle(fontSize: 11, color: muted),
                   ),
                   value: _isUnlistedDemo,
-                  onChanged: (v) => setState(() => _isUnlistedDemo = v),
+                  onChanged: (v) => setState(() {
+                    _isUnlistedDemo = v;
+                    if (v) _isScheduledRelease = false;
+                  }),
                 ),
               ),
+              if (!_isUnlistedDemo) ...[
+                const SizedBox(height: 8),
+                Container(
+                  decoration: BoxDecoration(
+                    color: dark ? const Color(0xFF131316) : Colors.white,
+                    border: Border.all(
+                      color: _isScheduledRelease
+                          ? const Color(0xFFFF5500).withValues(alpha: 0.6)
+                          : border,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    children: [
+                      SwitchListTile.adaptive(
+                        activeTrackColor: const Color(0xFFFF5500),
+                        secondary: Icon(
+                          Icons.schedule_send_rounded,
+                          size: 19,
+                          color: _isScheduledRelease ? const Color(0xFFFF5500) : muted,
+                        ),
+                        title: Text(
+                          'İleri Tarihli Yayın (Pre-Save & Geri Sayım)',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
+                        ),
+                        subtitle: Text(
+                          'Çıkış saatine kadar profil ve Keşfet’te Pre-Save kartı görünür.',
+                          style: TextStyle(fontSize: 11, color: muted),
+                        ),
+                        value: _isScheduledRelease,
+                        onChanged: (v) => setState(() {
+                          _isScheduledRelease = v;
+                          if (v && _releaseDateTime == null) {
+                            _releaseDateTime = DateTime.now().add(const Duration(days: 2));
+                          }
+                        }),
+                      ),
+                      if (_isScheduledRelease)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final now = DateTime.now();
+                              final pickedDate = await showDatePicker(
+                                context: context,
+                                initialDate: _releaseDateTime ?? now.add(const Duration(days: 2)),
+                                firstDate: now,
+                                lastDate: now.add(const Duration(days: 365)),
+                              );
+                              if (pickedDate == null || !context.mounted) return;
+                              final pickedTime = await showTimePicker(
+                                context: context,
+                                initialTime: TimeOfDay.fromDateTime(
+                                  _releaseDateTime ?? now.add(const Duration(hours: 2)),
+                                ),
+                              );
+                              if (!mounted) return;
+                              setState(() {
+                                _releaseDateTime = DateTime(
+                                  pickedDate.year,
+                                  pickedDate.month,
+                                  pickedDate.day,
+                                  pickedTime?.hour ?? 21,
+                                  pickedTime?.minute ?? 0,
+                                );
+                              });
+                            },
+                            icon: const Icon(Icons.calendar_month_rounded, size: 16, color: Color(0xFFFF5500)),
+                            label: Text(
+                              _releaseDateTime == null
+                                  ? 'Yayın Tarihi & Saati Seç'
+                                  : 'Yayın: ${_releaseDateTime!.day.toString().padLeft(2, '0')}.${_releaseDateTime!.month.toString().padLeft(2, '0')}.${_releaseDateTime!.year} ${_releaseDateTime!.hour.toString().padLeft(2, '0')}:${_releaseDateTime!.minute.toString().padLeft(2, '0')}',
+                              style: TextStyle(fontSize: 12, color: fg),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(color: border),
+                              minimumSize: const Size(double.infinity, 40),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               if (_submitting && _prepStatus.isNotEmpty)
                 Container(
